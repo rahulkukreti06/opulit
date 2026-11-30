@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useLocation } from 'react-router-dom'
 
-import { CalendarDays, Check, ChevronLeft, ChevronRight, CircleUserRound, Ellipsis, Mail, MapPin, Phone, Plus, Search, Trash2, Upload, Users, UserRoundPlus, UserRoundCheck, UserRoundX, X } from 'lucide-react'
+import { CalendarDays, Check, ChevronLeft, ChevronRight, CircleUserRound, Ellipsis, Mail, MapPin, Phone, Plus, Search, Trash2, Users, UserRoundPlus, UserRoundCheck, UserRoundX, X } from 'lucide-react'
 
 import { useAuth } from '../context/useAuth'
 
@@ -123,7 +123,7 @@ function StatCardChart({ points, tone }) {
 
 
 
-  return <div className="customer-stat-sparkline" aria-hidden="true">
+  return <div className="customer-stat-sparkline dashboard-stat-sparkline" aria-hidden="true">
 
     <ResponsiveContainer width="100%" height="100%">
 
@@ -133,7 +133,7 @@ function StatCardChart({ points, tone }) {
 
           <linearGradient id={`customer-stat-${tone}-area-fill`} x1="0" y1="0" x2="0" y2="1">
 
-            <stop offset="0%" stopColor={color} stopOpacity={0.28} />
+            <stop offset="0%" stopColor={color} stopOpacity={0.2} />
 
             <stop offset="100%" stopColor={color} stopOpacity={0.01} />
 
@@ -157,11 +157,11 @@ function StatCardChart({ points, tone }) {
 
 function StatCard({ icon: Icon, tone, label, value, trend, trendTone = 'up', points }) {
 
-  return <article className={`customer-stat-card ${tone}`}>
+  return <article className={`customer-stat-card dashboard-stat-card dashboard-home-stat ${tone}`}>
 
-    <span className="customer-stat-icon"><Icon size={20} strokeWidth={1.8} /></span>
+    <span className={`customer-stat-icon dashboard-stat-icon ${tone}`}><Icon size={20} strokeWidth={1.8} /></span>
 
-    <div><p>{label}</p><strong>{value}</strong><small className={trendTone}>{trend}</small></div>
+    <div className="dashboard-stat-content"><div className="dashboard-stat-head"><p className="dashboard-stat-label">{label}</p></div><strong className="dashboard-stat-value">{value}</strong><small className={`dashboard-stat-trend ${trendTone}`}>{trend}</small></div>
 
     <StatCardChart points={points} tone={tone} />
 
@@ -184,6 +184,14 @@ export default function Customers() {
   const [memberships, setMemberships] = useState([])
 
   const [selectedId, setSelectedId] = useState(null)
+  const [mobileDetailOpen, setMobileDetailOpen] = useState(false)
+
+  useEffect(() => {
+    if (!mobileDetailOpen) return
+    const closeOnEscape = (event) => { if (event.key === 'Escape') setMobileDetailOpen(false) }
+    window.addEventListener('keydown', closeOnEscape)
+    return () => window.removeEventListener('keydown', closeOnEscape)
+  }, [mobileDetailOpen])
 
   const [query, setQuery] = useState(() => new URLSearchParams(window.location.search).get('search') || '')
   const searchLocation = useLocation()
@@ -715,7 +723,7 @@ export default function Customers() {
 
             <div><h1>Customers</h1><p>Manage your customers, view history and build stronger relationships.</p></div>
 
-            <div className="customer-title-actions"><button className="customer-secondary-button" type="button"><Upload size={15} /> Import</button><button className="customer-primary-button" type="button" onClick={openAddCustomer}><Plus size={16} /> Add Customer</button></div>
+            <div className="customer-title-actions"><button className="customer-primary-button" type="button" onClick={openAddCustomer}><Plus size={16} /> Add Customer</button></div>
 
           </div>
 
@@ -767,7 +775,7 @@ export default function Customers() {
 
               <div className="customer-table-scroll"><table className="customer-table"><thead><tr><th><input type="checkbox" checked={paginatedRows.length > 0 && paginatedRows.every((row) => selectedCustomers.includes(row.id))} onChange={(event) => setSelectedCustomers(event.target.checked ? [...new Set([...selectedCustomers, ...paginatedRows.map((row) => row.id)])] : selectedCustomers.filter((id) => !paginatedRows.some((row) => row.id === id)))} aria-label="Select all customers" /></th><th>Customer</th><th>Phone</th><th>Total Spent</th><th>Last Purchase</th><th>Status</th><th /></tr></thead><tbody>
 
-                {loading ? <tr><td className="customer-table-empty" colSpan="7">Loading customers...</td></tr> : filteredRows.length === 0 ? <tr><td className="customer-table-empty" colSpan="7">No customers found.</td></tr> : paginatedRows.map((row) => <tr className={selectedCustomer?.id === row.id ? 'is-selected' : ''} key={row.id} onClick={() => setSelectedId(row.id)}>
+                {loading ? <tr><td className="customer-table-empty" colSpan="7">Loading customers...</td></tr> : filteredRows.length === 0 ? <tr><td className="customer-table-empty" colSpan="7">No customers found.</td></tr> : paginatedRows.map((row) => <tr className={selectedCustomer?.id === row.id ? 'is-selected' : ''} key={row.id} onClick={() => { setSelectedId(row.id); setActiveTab('Overview'); setMobileDetailOpen(true) }}>
 
                   <td onClick={(event) => event.stopPropagation()}><input type="checkbox" checked={selectedCustomers.includes(row.id)} onChange={(event) => setSelectedCustomers((current) => event.target.checked ? [...current, row.id] : current.filter((id) => id !== row.id))} aria-label={`Select ${row.name}`} /></td><td><span className="customer-name-cell"><CustomerAvatar name={row.name} /><span><strong>{row.name}</strong><small>{row.email || 'Customer profile'}</small></span></span></td><td>{row.phone || '—'}</td><td>{orders.filter((order) => order.customer_id === row.id).reduce((total, order) => total + Number(order.total || 0), 0) ? `₹${orders.filter((order) => order.customer_id === row.id).reduce((total, order) => total + Number(order.total || 0), 0).toLocaleString('en-IN')}` : '—'}</td><td>{formatDate(orders.find((order) => order.customer_id === row.id)?.sold_at, '—')}</td><td><span className="customer-status active"><Check size={11} /> Active</span></td><td className="customer-actions-cell"><button className="customer-more-button" type="button" aria-label={`Actions for ${row.name}`} onClick={(event) => toggleActionMenu(event, row.id)}><Ellipsis size={17} /></button></td>
 
@@ -781,7 +789,7 @@ export default function Customers() {
 
                 if (!customer) return null
 
-                return <div className="customer-action-menu customer-action-menu-fixed" style={actionMenuPosition} onClick={(event) => event.stopPropagation()}><button type="button" onClick={() => { setSelectedId(customer.id); setActionMenuOpen(null); setActionMenuPosition(null) }}>View customer</button><button type="button" onClick={() => openEditCustomer(customer)}>Edit customer</button><button className="is-danger" type="button" onClick={() => { setActionMenuOpen(null); setActionMenuPosition(null); removeCustomer(customer.id) }}>Delete customer</button></div>
+                return <div className="customer-action-menu customer-action-menu-fixed" style={actionMenuPosition} onClick={(event) => event.stopPropagation()}><button type="button" onClick={() => { setSelectedId(customer.id); setActiveTab('Overview'); setMobileDetailOpen(true); setActionMenuOpen(null); setActionMenuPosition(null) }}>View customer</button><button type="button" onClick={() => openEditCustomer(customer)}>Edit customer</button><button className="is-danger" type="button" onClick={() => { setActionMenuOpen(null); setActionMenuPosition(null); removeCustomer(customer.id) }}>Delete customer</button></div>
 
               })()}
 
@@ -791,7 +799,8 @@ export default function Customers() {
 
 
 
-            <aside className="customer-detail-panel">
+            <aside className={`customer-detail-panel${mobileDetailOpen ? ' is-mobile-open' : ''}`} data-lenis-prevent>
+              <button className="customer-detail-back" type="button" onClick={() => setMobileDetailOpen(false)}><ChevronLeft size={18} /> Back to customers</button>
 
               {selectedCustomer ? <><div className="customer-detail-heading"><CustomerAvatar name={selectedCustomer.name} large /><div><h2>{selectedCustomer.name}</h2><span className="customer-status active">Active</span><p>Customer since {formatDate(selectedCustomer.became_customer_at || selectedCustomer.created_at)}</p></div><button className="customer-more-button" type="button" aria-label="Customer actions"><Ellipsis size={18} /></button></div>
 

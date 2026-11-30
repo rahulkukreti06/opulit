@@ -15,7 +15,6 @@ import {
   Plus,
   Search,
   Trash2,
-  Upload,
   X,
   XCircle,
   TrendingUp,
@@ -585,9 +584,6 @@ export default function Inventory() {
                 <p>Manage your products, stock levels and suppliers.</p>
               </div>
               <div className="inventory-title-actions">
-                <button className="inventory-light-button" type="button">
-                  <Upload size={14} /> Import
-                </button>
                 <button
                   className="inventory-dark-button"
                   type="button"

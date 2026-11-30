@@ -484,7 +484,7 @@ export default function Dashboard() {
         </header>
         <div className="dashboard-content dashboard-content-hero">
           <div className="dashboard-greeting-wrap">
-            <h1>{getGreeting()}, {getDisplayName()} <span aria-hidden="true">👋</span></h1>
+            <h1 className="dashboard-greeting-script" aria-label={`${getGreeting()}, ${getDisplayName()}`}><span aria-hidden="true">{`${getGreeting()}, ${getDisplayName()}`.split(' ').map((word, wordIndex, words) => <span className="greeting-word" key={`${wordIndex}-${word}`}>{Array.from(word).map((letter, letterIndex) => <span className="greeting-letter" style={{ '--letter-index': words.slice(0, wordIndex).reduce((count, part) => count + Array.from(part).length + 1, 0) + letterIndex }} key={letterIndex}>{letter}</span>)}{wordIndex < words.length - 1 ? '\u00a0' : ''}</span>)} <span className="greeting-wave">👋</span></span></h1>
             <p className="dashboard-intro">Here&apos;s what&apos;s happening with your business today.</p>
           </div>
 
@@ -524,7 +524,7 @@ export default function Dashboard() {
               <div className="dashboard-chart-plot">
                 <div className="dashboard-chart-svg-wrap">
                   <ResponsiveContainer width="100%" height="100%">
-                    <AreaChart data={revenueChartData} accessibilityLayer={false} tabIndex={-1} focusable={false} margin={{ top: 8, right: 8, bottom: 0, left: 8 }}>
+                    <AreaChart data={revenueChartData} accessibilityLayer={false} tabIndex={-1} focusable={false} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
                       <defs>
                         <linearGradient id="revenue-area-fill" x1="0" y1="0" x2="0" y2="1">
                           <stop offset="0%" stopColor="#15803d" stopOpacity={0.14} />
@@ -533,7 +533,7 @@ export default function Dashboard() {
                       </defs>
                       <CartesianGrid vertical={false} stroke="#f0eeeb" />
                       <XAxis dataKey="label" tickLine={false} axisLine={false} tickMargin={10} interval={revenueRange === '12m' ? 0 : 'preserveStartEnd'} minTickGap={revenueRange === '12m' ? 0 : 24} tickFormatter={(label) => revenueRange === '12m' ? label.split(' ')[0] : formatDateAxisLabel(label)} />
-                      <YAxis tickLine={false} axisLine={false} width={48} tickMargin={8} tickCount={4} tickFormatter={formatAxisValue} domain={[0, maxRevenue]} />
+                      <YAxis tickLine={false} axisLine={false} width="auto" tickMargin={8} tickCount={4} tickFormatter={formatAxisValue} domain={[0, maxRevenue]} />
                       <Tooltip content={renderRevenueTooltip} cursor={{ stroke: '#c9c6c2', strokeDasharray: '3 3' }} />
                       <Area type="monotone" dataKey="comparison" name="Previous period" stroke="#b9b5b1" strokeWidth={2} strokeDasharray="1 6" strokeLinecap="round" fill="none" dot={false} activeDot={{ r: 4, fill: '#b9b5b1', stroke: '#fff', strokeWidth: 2 }} />
                       <Area type="monotone" dataKey="value" stroke="#15803d" strokeWidth={2} fill="url(#revenue-area-fill)" dot={false} activeDot={{ r: 5, fill: '#15803d', stroke: '#fff', strokeWidth: 2 }} />
@@ -580,7 +580,7 @@ export default function Dashboard() {
                 <div className="dashboard-promo-text">
                   <h3>Powerful. Simple. Yours.</h3>
                   <p>Take your business to the next level with OPULIT.</p>
-                  <button type="button" className="dashboard-promo-button">Explore Features →</button>
+                  <button type="button" className="dashboard-promo-button" onClick={() => navigate('/features')}>Explore Features →</button>
                 </div>
               </div>
             </aside>

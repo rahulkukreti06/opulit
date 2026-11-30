@@ -1452,3 +1452,34 @@
   height: 280px;
   background: linear-gradient(180deg, transparent 0%, rgba(0, 0, 0, 0.3) 100%);
 }
+
+/*
+ * Keep the marketing-page cards independent from the dashboard's generic
+ * `.features-grid` utility. Both pages are loaded by the application, and the
+ * dashboard rule can otherwise replace this grid with auto-fit columns.
+ */
+.features-page .features-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  max-width: 1140px;
+}
+
+.features-page .feature-card {
+  min-width: 0;
+  min-height: 360px;
+}
+
+@media (max-width: 980px) {
+  .features-page .features-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  .features-page .features-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .features-page .feature-card {
+    min-height: 340px;
+  }
+}

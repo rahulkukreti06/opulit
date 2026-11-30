@@ -1,8 +1,9 @@
-import { useEffect, useState, useMemo } from 'react'
+import { useEffect, useState, useMemo, useRef } from 'react'
 
 import { ArrowDownToLine, ArrowUpRight, Bell, CalendarDays, CheckCircle2, ChevronLeft, ChevronRight, Copy, Ellipsis, Eye, FileText, Filter, IndianRupee, LayoutDashboard, Package, Pencil, Plus, Repeat2, Search, Settings2, Sparkles, Trash2, UserRound, X } from 'lucide-react'
 
 import { jsPDF } from 'jspdf'
+import html2canvas from 'html2canvas'
 
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 
@@ -391,7 +392,7 @@ export default function Billing() {
 
     <div className="billing-reference-heading"><div className="billing-reference-title"><div><h1>Billing</h1><p>Create invoices, track payments and manage your sales.</p></div></div><div className="billing-reference-heading-actions"><button type="button" className="billing-reference-primary" onClick={() => setShowInvoiceModal(true)}><Plus size={16} /> Create Invoice</button></div></div>
 
-    <div className="billing-summary-grid"><section className="dashboard-stat-card amber"><span className="dashboard-stat-icon amber"><FileText size={18} strokeWidth={2} /></span><div className="dashboard-stat-content"><div className="dashboard-stat-head"><span className="dashboard-stat-label">Total invoices</span></div><div className="dashboard-stat-value">{orders.length}</div><div className="dashboard-stat-trend up">All recorded invoices</div></div><BillingSparkline data={monthlyRevenue} dataKey="invoices" accent="amber" /></section><section className="dashboard-stat-card green"><span className="dashboard-stat-icon green"><IndianRupee size={18} strokeWidth={2} /></span><div className="dashboard-stat-content"><div className="dashboard-stat-head"><span className="dashboard-stat-label">Total revenue</span></div><div className="dashboard-stat-value">{formatCurrency(totalBilled)}</div><div className={`dashboard-stat-trend ${revenueChange >= 0 ? 'up' : 'down'}`}>{revenueChange >= 0 ? '↑' : '↓'} {Math.abs(revenueChange).toFixed(0)}% <span className="dashboard-trend-text">vs previous period</span></div></div><BillingSparkline data={monthlyRevenue} dataKey="revenue" accent="green" /></section><section className="dashboard-stat-card blue"><span className="dashboard-stat-icon blue"><CheckCircle2 size={18} strokeWidth={2} /></span><div className="dashboard-stat-content"><div className="dashboard-stat-head"><span className="dashboard-stat-label">Paid invoices</span></div><div className="dashboard-stat-value">{paidOrders}</div><div className="dashboard-stat-trend up">{orders.length ? Math.round((paidOrders / orders.length) * 100) : 0}% <span className="dashboard-trend-text">of all invoices</span></div></div><BillingSparkline data={monthlyRevenue} dataKey="paid" accent="blue" /></section><section className="dashboard-stat-card red"><span className="dashboard-stat-icon red"><CalendarDays size={18} strokeWidth={2} /></span><div className="dashboard-stat-content"><div className="dashboard-stat-head"><span className="dashboard-stat-label">Pending invoices</span></div><div className="dashboard-stat-value">{pendingInvoiceCount}</div><div className={`dashboard-stat-trend ${pendingInvoiceCount ? 'down' : 'up'}`}>{pendingInvoiceCount ? 'Needs follow-up' : 'All caught up'}</div></div><BillingSparkline data={monthlyRevenue} dataKey="pending" accent="red" /></section></div>
+    <div className="billing-summary-grid"><section className="dashboard-stat-card dashboard-home-stat amber"><span className="dashboard-stat-icon amber"><FileText size={18} strokeWidth={2} /></span><div className="dashboard-stat-content"><div className="dashboard-stat-head"><span className="dashboard-stat-label">Total invoices</span></div><div className="dashboard-stat-value">{orders.length}</div><div className="dashboard-stat-trend up">All recorded invoices</div></div><BillingSparkline data={monthlyRevenue} dataKey="invoices" accent="amber" /></section><section className="dashboard-stat-card dashboard-home-stat green"><span className="dashboard-stat-icon green"><IndianRupee size={18} strokeWidth={2} /></span><span className={`dashboard-home-stat-badge ${revenueChange >= 0 ? 'up' : 'down'}`}>{revenueChange >= 0 ? '↑' : '↓'} {Math.abs(revenueChange).toFixed(0)}%</span><div className="dashboard-stat-content"><div className="dashboard-stat-head"><span className="dashboard-stat-label">Total revenue</span></div><div className="dashboard-stat-value">{formatCurrency(totalBilled)}</div><div className={`dashboard-stat-trend ${revenueChange >= 0 ? 'up' : 'down'}`}><span className="dashboard-trend-value">{revenueChange >= 0 ? '↑' : '↓'} {Math.abs(revenueChange).toFixed(0)}%</span> <span className="dashboard-trend-text">vs previous period</span></div></div><BillingSparkline data={monthlyRevenue} dataKey="revenue" accent="green" /></section><section className="dashboard-stat-card dashboard-home-stat blue"><span className="dashboard-stat-icon blue"><CheckCircle2 size={18} strokeWidth={2} /></span><span className="dashboard-home-stat-badge billing-paid-badge">{orders.length ? Math.round((paidOrders / orders.length) * 100) : 0}%</span><div className="dashboard-stat-content"><div className="dashboard-stat-head"><span className="dashboard-stat-label">Paid invoices</span></div><div className="dashboard-stat-value">{paidOrders}</div><div className="dashboard-stat-trend up"><span className="dashboard-trend-value">{orders.length ? Math.round((paidOrders / orders.length) * 100) : 0}%</span> <span className="dashboard-trend-text">of all invoices</span></div></div><BillingSparkline data={monthlyRevenue} dataKey="paid" accent="blue" /></section><section className="dashboard-stat-card dashboard-home-stat red"><span className="dashboard-stat-icon red"><CalendarDays size={18} strokeWidth={2} /></span><div className="dashboard-stat-content"><div className="dashboard-stat-head"><span className="dashboard-stat-label">Pending invoices</span></div><div className="dashboard-stat-value">{pendingInvoiceCount}</div><div className={`dashboard-stat-trend ${pendingInvoiceCount ? 'down' : 'up'}`}>{pendingInvoiceCount ? 'Needs follow-up' : 'All caught up'}</div></div><BillingSparkline data={monthlyRevenue} dataKey="pending" accent="red" /></section></div>
 
     <div className="billing-reference-columns"><div className="billing-reference-main">
 
@@ -434,6 +435,7 @@ function StoredInvoiceModal({ invoice, items, onClose, onDownload, business }) {
 
 
 export function InvoiceModal({ business, initialCustomerId = '', onClose }) {
+  const invoicePaperRef = useRef(null)
   const entitlements = useEntitlements(business.id)
   const [products, setProducts] = useState([])
   const [customers, setCustomers] = useState([])
@@ -450,6 +452,11 @@ export function InvoiceModal({ business, initialCustomerId = '', onClose }) {
   const [notes, setNotes] = useState('Thank you for your business!')
   const [terms, setTerms] = useState('1. Payment is due within 7 days.\n2. Goods once sold cannot be returned.')
   const [invoice, setInvoice] = useState(null)
+  const [designOpen, setDesignOpen] = useState(false)
+  const [invoiceAccent, setInvoiceAccent] = useState('#171819')
+  const [designText, setDesignText] = useState({ businessName: '', title: 'INVOICE', notes: '', terms: '' })
+  const [designFont, setDesignFont] = useState('helvetica')
+  const [shareOptionsOpen, setShareOptionsOpen] = useState(false)
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
@@ -565,74 +572,62 @@ export function InvoiceModal({ business, initialCustomerId = '', onClose }) {
       setSaving(false)
       return
     }
+    setDesignText({ businessName: business.name || 'OPULIT', title: 'INVOICE', notes, terms })
     setInvoice({ order: storedInvoice, product: selectedProduct, quantity: saleQuantity, customer: selectedCustomer, invoiceNumber, invoiceDate, dueDate, paymentTerms, discountAmount, notes, terms })
     setSaving(false)
   }
 
-  function createInvoicePdf() {
-    const pdf = new jsPDF()
-    const invoiceNumber = invoice.invoiceNumber
-    const lineY = (y) => pdf.setDrawColor(225, 222, 218).line(20, y, 190, y)
-    pdf.setTextColor(23, 24, 25)
-    pdf.setFontSize(22)
-    pdf.setFont(undefined, 'bold')
-    pdf.text(business.name || 'OPULIT', 20, 25)
-    pdf.setFontSize(10)
-    pdf.setFont(undefined, 'normal')
-    pdf.setTextColor(95, 90, 85)
-    pdf.text(business.business_type || 'Business invoice', 20, 32)
-    pdf.setTextColor(23, 24, 25)
-    pdf.setFontSize(18)
-    pdf.setFont(undefined, 'bold')
-    pdf.text('INVOICE', 145, 25)
-    pdf.setFontSize(10)
-    pdf.setFont(undefined, 'normal')
-    pdf.text(`#${invoiceNumber}`, 145, 32)
-    lineY(40)
-    pdf.setTextColor(95, 90, 85)
-    pdf.setFontSize(9)
-    pdf.text(`Invoice date: ${invoice.invoiceDate}`, 20, 50)
-    pdf.text(`Due date: ${invoice.dueDate}`, 20, 57)
-    pdf.text(`Payment terms: ${invoice.paymentTerms}`, 20, 64)
-    pdf.setTextColor(23, 24, 25)
-    pdf.setFont(undefined, 'bold')
-    pdf.text('Bill To', 20, 78)
-    pdf.setFont(undefined, 'normal')
-    pdf.text(invoice.customer?.name || 'Walk-in customer', 20, 86)
-    pdf.setTextColor(95, 90, 85)
-    pdf.text(invoice.customer?.email || invoice.customer?.phone || 'No contact details', 20, 93)
-    lineY(102)
-    pdf.setTextColor(95, 90, 85)
-    pdf.setFont(undefined, 'bold')
-    pdf.text('Product', 20, 114)
-    pdf.text('Qty', 130, 114)
-    pdf.text('Total', 165, 114)
-    pdf.setFont(undefined, 'normal')
-    pdf.setTextColor(23, 24, 25)
-    pdf.text(invoice.product.name, 20, 124)
-    pdf.text(String(invoice.quantity), 130, 124)
-    pdf.text(`Rs. ${Number(invoice.order.total).toLocaleString('en-IN')}`, 165, 124)
-    lineY(132)
-    pdf.setFont(undefined, 'bold')
-    pdf.text('Total', 130, 145)
-    pdf.text(`Rs. ${Number(invoice.order.total).toLocaleString('en-IN')}`, 165, 145)
-    pdf.setFont(undefined, 'normal')
-    pdf.setTextColor(95, 90, 85)
-    pdf.text('Notes', 20, 164)
-    pdf.text(invoice.notes || '', 20, 172)
-    pdf.text('Terms & Conditions', 20, 190)
-    pdf.text(invoice.terms || '', 20, 198, { maxWidth: 165 })
+  async function createInvoicePdf() {
+    if (!invoicePaperRef.current) throw new Error('Invoice preview is unavailable.')
+    await document.fonts.ready
+    const canvas = await html2canvas(invoicePaperRef.current, {
+      scale: 2, backgroundColor: '#ffffff', windowWidth: 1200,
+      onclone: (doc) => {
+        const paper = doc.querySelector('[data-invoice-export]')
+        Object.assign(paper.style, { width: '694px', maxWidth: 'none', boxSizing: 'border-box', border: 'none', boxShadow: 'none', borderRadius: '0' })
+      },
+    })
+    const pdf = new jsPDF({ unit: 'mm', format: 'a4' })
+    const margin = 12
+    const width = 210 - margin * 2
+    const pageHeight = 297 - margin * 2
+    const sliceHeight = Math.floor(canvas.width * pageHeight / width)
+    for (let offset = 0; offset < canvas.height; offset += sliceHeight) {
+      if (offset) pdf.addPage()
+      const height = Math.min(sliceHeight, canvas.height - offset)
+      const slice = document.createElement('canvas')
+      slice.width = canvas.width
+      slice.height = height
+      slice.getContext('2d').drawImage(canvas, 0, offset, canvas.width, height, 0, 0, canvas.width, height)
+      pdf.addImage(slice.toDataURL('image/png'), 'PNG', margin, margin, width, height * width / canvas.width)
+    }
     return pdf
   }
 
-  function downloadInvoice() {
-    createInvoicePdf().save(`invoice-${invoice.invoiceNumber}.pdf`)
+  async function downloadInvoice() {
+    try { (await createInvoicePdf()).save(`invoice-${invoice.invoiceNumber}.pdf`) }
+    catch { setError('Could not generate the PDF. Please try again.') }
   }
 
-  function printInvoice() {
-    const pdf = createInvoicePdf()
-    pdf.autoPrint()
-    window.open(pdf.output('bloburl'), '_blank')
+  async function printInvoice() {
+    try {
+      const pdf = await createInvoicePdf()
+      pdf.autoPrint()
+      window.open(pdf.output('bloburl'), '_blank')
+    } catch { setError('Could not prepare the invoice for printing. Please try again.') }
+  }
+
+  async function discardInvoice() {
+    if (!invoice || saving || !window.confirm('Discard this invoice and return its items to stock?')) return
+    setSaving(true)
+    setError('')
+    const { error: discardError } = await supabase.rpc('discard_invoice', { p_business_id: business.id, p_order_id: invoice.order.id })
+    if (discardError) {
+      setError(discardError?.message || 'The invoice could not be discarded.')
+      setSaving(false)
+      return
+    }
+    onClose()
   }
 
   async function shareInvoice() {
@@ -640,18 +635,12 @@ export function InvoiceModal({ business, initialCustomerId = '', onClose }) {
     const invoiceNumber = invoice.invoiceNumber
     const canShareWhatsApp = entitlements.hasFeature('whatsapp_billing')
     const canShareEmail = entitlements.hasFeature('email_billing')
-    if (
-      (invoice.customer?.phone && !canShareWhatsApp) &&
-      (!invoice.customer?.email || !canShareEmail)
-    ) {
-      setError('Your plan does not include an available invoice-sharing method.')
-      return
-    }
-
     const message = `Hi${invoice.customer?.name ? ` ${invoice.customer.name}` : ''}, your invoice #${invoiceNumber} from ${business.name} is ₹${Number(invoice.order.total).toLocaleString('en-IN')}.`
-    const pdfBlob = createInvoicePdf().output('blob')
+    let pdfBlob
+    try { pdfBlob = (await createInvoicePdf()).output('blob') }
+    catch { setError('Could not generate the PDF. Please try again.'); return }
     const pdfFile = new File([pdfBlob], `invoice-${invoiceNumber}.pdf`, { type: 'application/pdf' })
-    if (canShareWhatsApp && canShareEmail && navigator.share && navigator.canShare?.({ files: [pdfFile] })) {
+    if ((canShareWhatsApp || canShareEmail) && navigator.share && navigator.canShare?.({ files: [pdfFile] })) {
       try {
         await navigator.share({ title: `Invoice #${invoiceNumber}`, text: message, files: [pdfFile] })
         return
@@ -659,14 +648,7 @@ export function InvoiceModal({ business, initialCustomerId = '', onClose }) {
         if (shareError.name === 'AbortError') return
       }
     }
-    downloadInvoice()
-    if (invoice.customer?.phone && canShareWhatsApp) {
-      window.open(`https://wa.me/${invoice.customer.phone.replace(/\D/g, '')}?text=${encodeURIComponent(message)}`, '_blank', 'noopener,noreferrer')
-    } else if (invoice.customer?.email && canShareEmail) {
-      window.location.href = `mailto:${invoice.customer.email}?subject=${encodeURIComponent(`Invoice #${invoiceNumber}`)}&body=${encodeURIComponent(message)}`
-    } else {
-      setError('Add a phone or email to the customer profile to share this invoice.')
-    }
+    setShareOptionsOpen(true)
   }
 
   return <div className="dashboard-activity-backdrop" role="presentation" onMouseDown={(event) => {
@@ -717,23 +699,25 @@ export function InvoiceModal({ business, initialCustomerId = '', onClose }) {
       </form> : <>
         <header className="invoice-preview-topbar">
           <div><h2>Invoice Preview</h2><p>This is how the invoice will look.</p></div>
-          <div className="invoice-preview-tabs"><button type="button" className="is-active">Preview</button><button type="button">Edit Design</button></div>
+          <div className="invoice-preview-tabs"><button type="button" className={!designOpen ? 'is-active' : ''} onClick={() => setDesignOpen(false)}>Preview</button><button type="button" className={designOpen ? 'is-active' : ''} aria-expanded={designOpen} onClick={() => setDesignOpen(true)}>Edit Design</button></div>
           <button type="button" className="dashboard-activity-modal-close" aria-label="Close invoice" onClick={onClose}><X size={17} aria-hidden="true" /></button>
         </header>
-        <div className="dashboard-activity-modal-body invoice-preview-body">
-          <article className="invoice-paper">
-            <div className="invoice-paper-brand"><div><h2>{business.name || 'OPULIT'}</h2><strong>{business.business_type || 'Business'}</strong><small>{selectedCustomer?.email || 'Business invoice'}</small></div><div className="invoice-paper-number"><strong>INVOICE</strong><span>#{invoice.invoiceNumber}</span></div></div>
+        <div className="dashboard-activity-modal-body invoice-preview-body" data-lenis-prevent>
+          {designOpen && <div className="invoice-design-editor"><div className="invoice-design-controls"><div><strong>Accent color</strong><span>Choose a color for the headings.</span></div><div className="invoice-design-colors">{[['Charcoal', '#171819'], ['Green', '#176b4b'], ['Blue', '#2455a4'], ['Plum', '#754477'], ['Terracotta', '#a34f32']].map(([name, color]) => <button key={color} type="button" aria-label={name} aria-pressed={invoiceAccent === color} onClick={() => setInvoiceAccent(color)} style={{ backgroundColor: color }} />)}</div></div><div className="invoice-design-fields"><label>Font<select value={designFont} onChange={(event) => setDesignFont(event.target.value)}><option value="helvetica">Modern</option><option value="times">Classic</option><option value="courier">Monospace</option></select></label><label>Business name<input maxLength={40} value={designText.businessName} onChange={(event) => setDesignText({ ...designText, businessName: event.target.value })} /></label><label>Invoice title<input maxLength={20} value={designText.title} onChange={(event) => setDesignText({ ...designText, title: event.target.value })} /></label><label>Notes<textarea maxLength={200} value={designText.notes} onChange={(event) => setDesignText({ ...designText, notes: event.target.value })} /></label><label>Terms &amp; conditions<textarea maxLength={400} value={designText.terms} onChange={(event) => setDesignText({ ...designText, terms: event.target.value })} /></label><p>These design edits apply to this preview and its PDF; saved invoice details remain unchanged.</p></div></div>}
+          <article ref={invoicePaperRef} data-invoice-export className="invoice-paper" style={{ '--invoice-accent': invoiceAccent, fontFamily: designFont === 'times' ? 'Georgia, serif' : designFont === 'courier' ? 'monospace' : 'Arial, sans-serif' }}>
+            <div className="invoice-paper-brand"><div><h2>{designText.businessName || 'OPULIT'}</h2><strong>{business.business_type || 'Business'}</strong><small>{selectedCustomer?.email || 'Business invoice'}</small></div><div className="invoice-paper-number"><strong>{designText.title || 'INVOICE'}</strong><span>#{invoice.invoiceNumber}</span></div></div>
             <div className="invoice-paper-meta"><span><b>Invoice Date</b>{invoice.invoiceDate}</span><span><b>Due Date</b>{invoice.dueDate}</span><span><b>Payment Terms</b>{invoice.paymentTerms}</span></div>
             <div className="invoice-bill-to"><span>Bill To</span><strong>{invoice.customer?.name || 'Walk-in customer'}</strong><small>{invoice.customer?.email || invoice.customer?.phone || 'No contact details'}</small></div>
             <div className="invoice-preview-table"><div className="invoice-preview-table-head"><span>#</span><span>Product</span><span>Qty</span><span>Price (₹)</span><span>Total (₹)</span></div><div className="invoice-preview-table-row"><span>1</span><span><strong>{invoice.product.name}</strong><small>SKU: {invoice.product.sku || 'Not set'}</small></span><span>{invoice.quantity}</span><span>{Number(invoice.product.selling_price).toLocaleString('en-IN')}</span><span>{Number(invoice.order.total).toLocaleString('en-IN')}</span></div></div>
             <div className="invoice-paper-totals"><span>Subtotal <strong>{formatCurrency(invoice.order.subtotal || invoice.order.total)}</strong></span><span>Discount <strong>- {formatCurrency(invoice.discountAmount)}</strong></span><span>Tax <strong>{formatCurrency(0)}</strong></span><b>Total <strong>{formatCurrency(invoice.order.total)}</strong></b></div>
-            <div className="invoice-paper-note"><span>Notes</span><p>{invoice.notes}</p></div>
-            <div className="invoice-paper-note"><span>Terms & Conditions</span><p>{invoice.terms}</p></div>
+            <div className="invoice-paper-note"><span>Notes</span><p>{designText.notes}</p></div>
+            <div className="invoice-paper-note"><span>Terms & Conditions</span><p>{designText.terms}</p></div>
           </article>
         </div>
         {(error || entitlements.error) && <p className="auth-error" role="alert">{error || `Could not verify invoice-sharing access: ${entitlements.error}`}</p>}
+        {shareOptionsOpen && <div className="invoice-share-options" role="region" aria-label="Share invoice options"><div><strong>Share invoice</strong><p>Download the PDF, then attach it to your message.</p></div><div className="invoice-share-buttons"><button type="button" onClick={downloadInvoice}>Download PDF</button>{entitlements.hasFeature('whatsapp_billing') && invoice.customer?.phone && <a href={`https://wa.me/${invoice.customer.phone.replace(/\D/g, '')}?text=${encodeURIComponent(`Hi ${invoice.customer.name || ''}, here is invoice #${invoice.invoiceNumber} from ${business.name}.`)}`} target="_blank" rel="noreferrer">WhatsApp</a>}{entitlements.hasFeature('email_billing') && invoice.customer?.email && <a href={`mailto:${invoice.customer.email}?subject=${encodeURIComponent(`Invoice #${invoice.invoiceNumber}`)}&body=${encodeURIComponent(`Please find invoice #${invoice.invoiceNumber} attached.`)}`}>Email</a>}<button type="button" onClick={() => setShareOptionsOpen(false)}>Close</button></div></div>}
         {!entitlements.loading && !entitlements.error && !entitlements.hasFeature('whatsapp_billing') && !entitlements.hasFeature('email_billing') && <p className="auth-error" role="status">Invoice sharing is not included in this business plan.</p>}
-        <footer className="invoice-modal-footer"><button type="button" className="inventory-modal-cancel" onClick={onClose}>Cancel</button><button type="button" className="inventory-modal-cancel" onClick={printInvoice}>Print</button><button type="button" className="inventory-modal-cancel" onClick={downloadInvoice}>Save as PDF</button><button type="button" className="inventory-modal-submit" onClick={shareInvoice} disabled={entitlements.loading || (!entitlements.hasFeature('whatsapp_billing') && !entitlements.hasFeature('email_billing'))}>Create & Send Invoice</button></footer>
+        <footer className="invoice-modal-footer"><button type="button" className="invoice-discard-button" onClick={discardInvoice} disabled={saving}>{saving ? 'Discarding...' : 'Discard'}</button><button type="button" className="inventory-modal-cancel" onClick={onClose}>Done</button><button type="button" className="inventory-modal-cancel" onClick={printInvoice}>Print</button><button type="button" className="inventory-modal-cancel" onClick={downloadInvoice}>Save as PDF</button><button type="button" className="inventory-modal-submit" onClick={shareInvoice} disabled={entitlements.loading || (!entitlements.hasFeature('whatsapp_billing') && !entitlements.hasFeature('email_billing'))}>Send Invoice</button></footer>
       </>}
     </section>
   </div>

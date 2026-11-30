@@ -19,6 +19,7 @@
     "express": "^4.22.3",
     "framer-motion": "^13.3.0",
     "gsap": "^3.12.2",
+    "html2canvas": "^1.4.1",
     "jspdf": "^4.2.1",
     "lucide-react": "^1.46.0",
     "razorpay": "^2.9.8",

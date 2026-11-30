@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Bell, X } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/useAuth'
@@ -97,6 +97,24 @@ export default function DashboardAlerts() {
     } catch { setDismissError('Could not dismiss this alert. Please check browser storage.') }
   }
   const visibleAlerts = alerts.filter((alert) => !(dismissed[alert.id] > now))
+  useLayoutEffect(() => {
+    if (!open) return undefined
+    function positionMenu() {
+      const anchor = container.current
+      const menu = anchor?.querySelector('.dashboard-alerts-menu')
+      if (!anchor || !menu) return
+      if (window.matchMedia('(max-width: 700px)').matches) {
+        menu.style.removeProperty('left')
+        return
+      }
+      const rect = anchor.getBoundingClientRect()
+      const left = Math.max(12, Math.min(rect.left + rect.width / 2 - menu.offsetWidth / 2, window.innerWidth - menu.offsetWidth - 12))
+      menu.style.left = `${left - rect.left}px`
+    }
+    positionMenu()
+    window.addEventListener('resize', positionMenu)
+    return () => window.removeEventListener('resize', positionMenu)
+  }, [open])
   useEffect(() => {
     if (!open) return undefined
     function outside(event) { if (!container.current?.contains(event.target)) setOpen(false) }
