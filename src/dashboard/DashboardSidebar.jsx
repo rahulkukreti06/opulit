@@ -12,7 +12,7 @@ const navigationItems = [
   { label: 'Billing', icon: FileText, path: '/dashboard/billing' },
   { label: 'Staff', icon: UserRound, comingSoon: true },
   { label: 'Memberships', icon: CreditCard, comingSoon: true },
-  { label: 'Reports', icon: BarChart3, comingSoon: true },
+  { label: 'Reports', icon: BarChart3, path: '/dashboard/reports' },
   { label: 'Settings', icon: Settings, path: '/dashboard/settings' },
 ]
 

@@ -378,7 +378,7 @@
 }
 
 @media (max-width: 700px) {
-  .dashboard-greeting-wrap h1.dashboard-greeting-script { font-size: clamp(18px, calc(4.4vw + 2px), 21px); font-weight: 600; }
+  .dashboard-greeting-wrap h1.dashboard-greeting-script { font-size: clamp(20px, calc(4.4vw + 4px), 23px); font-weight: 600; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -831,6 +831,9 @@
 @keyframes dashboard-skeleton-shimmer { to { background-position: -200% 0; } }
 .dashboard-activity-panel, .dashboard-actions-panel { padding: 16px 20px 12px; box-sizing: border-box; }
 .dashboard-activity-panel { position: relative; min-height: 300px; margin-top: -5px; }
+@media (min-width: 701px) {
+  .dashboard-activity-panel { margin-top: -21px; }
+}
 
 
 

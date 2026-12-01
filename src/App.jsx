@@ -30,6 +30,7 @@ import Memberships from "./dashboard/memberships";
 import Settings from "./dashboard/settings";
 import Billing from "./dashboard/billing";
 import DashboardMobileNav from "./dashboard/DashboardMobileNav";
+import Reports from "./dashboard/Reports";
 import { Terms, Privacy } from "./legal";
 import AdminSubscriptions from "./dashboard/admin/AdminSubscriptions";
 
@@ -1336,6 +1337,7 @@ function App() {
               <Route path="/dashboard/staff" element={<RequireFeature feature="employee_management"><Staff /></RequireFeature>} />
               <Route path="/dashboard/memberships" element={<RequireFeature feature="membership_management"><Memberships /></RequireFeature>} />
               <Route path="/dashboard/billing" element={<RequireFeature feature="billing_invoicing"><Billing /></RequireFeature>} />
+              <Route path="/dashboard/reports" element={<Reports />} />
               <Route path="/dashboard/settings" element={<Settings />} />
             </Route>
           </Route>

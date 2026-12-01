@@ -24,7 +24,7 @@ export default function DashboardMobileNav() {
     { path: '/dashboard/billing', label: 'Billing', icon: FileText },
     { label: 'Staff', icon: UserRound, comingSoon: true },
     { label: 'Memberships', icon: CreditCard, comingSoon: true },
-    { label: 'Reports', icon: BarChart3, comingSoon: true },
+    { label: 'Reports', icon: BarChart3, path: '/dashboard/reports' },
     { path: '/dashboard/settings', label: 'Settings', icon: Settings },
   ]
 
