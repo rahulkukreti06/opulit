@@ -3187,21 +3187,25 @@
 
 .billing-payment-card li b { width: 8px; height: 8px; }
 
-.billing-growth-card { position: relative; display: flex; align-items: flex-start; gap: 12px; min-height: 132px; overflow: hidden; border: 0; background: linear-gradient(135deg, #e5fff2, #c5f8dc); }
+.billing-growth-card { position: relative; display: flex; flex-direction: column; gap: 13px; min-height: 172px; overflow: hidden; border: 1px solid rgba(15, 125, 83, .08); background: radial-gradient(circle at 96% 3%, rgba(255, 255, 255, .8), transparent 30%), linear-gradient(145deg, #edfff6 0%, #d3fbe6 52%, #b9f0d6 100%); box-shadow: 0 12px 28px rgba(18, 113, 76, .10); }
 
-.billing-growth-card::after { position: absolute; right: -24px; bottom: -42px; width: 118px; height: 118px; border: 1px solid rgba(10, 126, 83, .12); border-radius: 50%; content: ''; box-shadow: 0 0 0 18px rgba(10, 126, 83, .05), 0 0 0 36px rgba(10, 126, 83, .035); }
+.billing-growth-card::before { position: absolute; inset: 0; content: ''; background: linear-gradient(90deg, #d8f9e8 2%, rgba(216, 249, 232, .72) 40%, rgba(216, 249, 232, .18) 100%), url('/Modern Rocket Launch in the Clouds.png') center right / cover no-repeat; mix-blend-mode: multiply; opacity: .7; pointer-events: none; }
 
-.billing-growth-icon { position: relative; z-index: 1; display: grid; flex: 0 0 38px; place-items: center; width: 38px; height: 38px; border-radius: 13px; background: #075842; color: #fff; box-shadow: 0 8px 16px rgba(6, 89, 65, .18); animation: billing-growth-float 3s ease-in-out infinite; }
+.billing-growth-card::after { position: absolute; right: -35px; bottom: -53px; width: 142px; height: 142px; border: 1px solid rgba(10, 126, 83, .13); border-radius: 50%; content: ''; box-shadow: 0 0 0 20px rgba(10, 126, 83, .055), 0 0 0 42px rgba(10, 126, 83, .03); }
 
-.billing-growth-copy { position: relative; z-index: 1; min-width: 0; }
+.billing-growth-icon { position: relative; z-index: 1; display: grid; flex: 0 0 40px; place-items: center; width: 40px; height: 40px; border: 1px solid rgba(255, 255, 255, .44); border-radius: 14px; background: linear-gradient(145deg, #08765a, #04513e); color: #fff; box-shadow: 0 8px 17px rgba(4, 87, 64, .20); animation: billing-growth-float 3s ease-in-out infinite; }
 
-.billing-growth-card strong { display: block; color: #16382d; font-size: 15px; text-transform: capitalize; }
+.billing-growth-copy { position: relative; z-index: 1; min-width: 0; width: 100%; }
 
-.billing-growth-card p { margin: 4px 0 12px; color: #4a7565; font-size: 11px; }
+.billing-growth-card strong { display: block; color: #123d30; font-size: 17px; font-weight: 760; letter-spacing: -.035em; text-transform: none; }
 
-.billing-growth-card button { display: inline-flex; align-items: center; gap: 6px; border: 0; border-radius: 99px; background: #063e31; color: #fff; cursor: pointer; padding: 8px 12px; font: inherit; font-size: 10px; font-weight: 700; transition: background .2s ease, transform .2s ease, box-shadow .2s ease; }
+.billing-growth-card p { max-width: 205px; margin: 4px 0 15px; color: #467666; font-size: 11px; line-height: 1.45; }
 
-.billing-growth-card button:hover { background: #0b5b48; box-shadow: 0 5px 13px rgba(6, 62, 49, .18); transform: translateY(-1px); }
+.billing-growth-card button { display: flex; align-items: center; justify-content: center; gap: 7px; width: 100%; border: 0; border-radius: 10px; background: #064b39; color: #fff; cursor: pointer; padding: 10px 12px; font: inherit; font-size: 11px; font-weight: 720; letter-spacing: -.01em; transition: background .2s ease, transform .2s ease, box-shadow .2s ease; }
+
+.billing-growth-card button:hover { background: #087257; box-shadow: 0 7px 15px rgba(6, 62, 49, .20); transform: translateY(-1px); }
+
+.billing-growth-card button:focus-visible { outline: 3px solid rgba(6, 75, 57, .24); outline-offset: 3px; }
 
 @keyframes billing-growth-float { 50% { transform: translateY(-3px) rotate(4deg); } }
 

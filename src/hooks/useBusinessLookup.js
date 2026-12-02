@@ -39,11 +39,15 @@ function isFresh(lookup) {
   return Date.now() - lookup.updatedAt < duration
 }
 
+function isExpiredTokenError(error) {
+  return error?.status === 401 || /(?:jwt|token).*(?:expired|invalid)|(?:expired|invalid).*?(?:jwt|token)/i.test(error?.message || '')
+}
+
 function loadBusinessLookup(userId) {
   const existingRequest = requests.get(userId)
   if (existingRequest) return existingRequest
 
-  const request = Promise.all([
+  const queryBusinessAndRole = () => Promise.all([
     supabase
       .from('businesses')
       .select('id')
@@ -58,6 +62,17 @@ function loadBusinessLookup(userId) {
       .in('role', ['admin', 'super_admin'])
       .limit(1),
   ])
+
+  const request = queryBusinessAndRole()
+    .then(([businessResult, roleResult]) => {
+      if (isExpiredTokenError(businessResult.error) || isExpiredTokenError(roleResult.error)) {
+        return supabase.auth.refreshSession().then(({ error }) => {
+          if (error) throw error
+          return queryBusinessAndRole()
+        })
+      }
+      return [businessResult, roleResult]
+    })
     .then(([businessResult, roleResult]) => {
       if (businessResult.error) throw businessResult.error
       if (roleResult.error) throw roleResult.error

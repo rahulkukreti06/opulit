@@ -1,5 +1,6 @@
 import { useCallback, useContext, useEffect, useSyncExternalStore } from 'react'
 import { AuthContext } from '../context/authContext'
+import { supabase } from '../lib/supabase'
 
 const CACHE_DURATION = 60_000
 const ERROR_CACHE_DURATION = 5_000
@@ -43,17 +44,38 @@ function fetchEntitlements(key, businessId, userId, accessToken) {
   const existingRequest = entitlementRequests.get(key)
   if (existingRequest) return existingRequest
 
-  const request = fetch(`/api/entitlements?business_id=${businessId}`, {
+  const requestEntitlements = (token) => fetch(`/api/entitlements?business_id=${businessId}`, {
     headers: {
-      Authorization: `Bearer ${accessToken}`,
+      Authorization: `Bearer ${token}`,
     },
   })
-    .then(async (response) => {
+
+  let attemptedAccessToken = accessToken
+  const request = (async () => {
+    let token = attemptedAccessToken
+    let response = await requestEntitlements(token)
+
+    // On a cold page load Supabase can restore an expired token just before its
+    // background refresh finishes. Refresh once and retry instead of exposing a
+    // transient "could not verify" error to the user.
+    if (response.status === 401) {
+      const { data, error } = await supabase.auth.refreshSession()
+      if (!error && data.session?.access_token) {
+        token = data.session.access_token
+        attemptedAccessToken = token
+        response = await requestEntitlements(token)
+      }
+    }
+
+    return { response, token }
+  })()
+    .then(async ({ response, token }) => {
       const data = await response.json()
       if (!response.ok) throw new Error(data.error || 'Failed to fetch entitlements')
       return {
         businessId,
         userId,
+        accessToken: token,
         subscription: data.subscription,
         features: data.features || [],
         limits: data.limits || {},
@@ -65,6 +87,7 @@ function fetchEntitlements(key, businessId, userId, accessToken) {
       return {
         businessId,
         userId,
+        accessToken: attemptedAccessToken,
         subscription: null,
         features: [],
         limits: {},
@@ -112,7 +135,10 @@ export function useEntitlements(businessId) {
   useEffect(() => {
     if (!key || !accessToken) return
 
-    if (!isFresh(entry)) fetchEntitlements(key, businessId, userId, accessToken)
+    // Do not retain an error that was produced with an older session token.
+    if (!isFresh(entry) || entry?.result?.accessToken !== accessToken) {
+      fetchEntitlements(key, businessId, userId, accessToken)
+    }
   }, [key, businessId, accessToken, userId, entry])
 
   const currentResult = entry?.result?.businessId === businessId && entry?.result?.userId === userId
