@@ -91,6 +91,7 @@ export default function Inventory() {
   const [showLowStockModal, setShowLowStockModal] = useState(false);
   const [selectedProducts, setSelectedProducts] = useState([]);
   const [actionMenuOpen, setActionMenuOpen] = useState(null);
+  const [actionMenuPosition, setActionMenuPosition] = useState(null);
   const [editingProduct, setEditingProduct] = useState(null);
   const [form, setForm] = useState(initialForm);
   const [loading, setLoading] = useState(true);
@@ -354,13 +355,38 @@ export default function Inventory() {
 
   useEffect(() => {
     function handleClickOutside(event) {
-      if (actionMenuOpen && !event.target.closest(".inventory-actions-cell")) {
+      if (
+        actionMenuOpen &&
+        !event.target.closest(".inventory-actions-cell, .inventory-action-menu")
+      ) {
         setActionMenuOpen(null);
+        setActionMenuPosition(null);
       }
     }
     document.addEventListener("mousedown", handleClickOutside);
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, [actionMenuOpen]);
+
+  function toggleActionMenu(event, productId) {
+    event.stopPropagation();
+
+    if (actionMenuOpen === productId) {
+      setActionMenuOpen(null);
+      setActionMenuPosition(null);
+      return;
+    }
+
+    const buttonBounds = event.currentTarget.getBoundingClientRect();
+    const menuWidth = 150;
+    const menuHeight = 92;
+    const openAbove = buttonBounds.bottom + menuHeight > window.innerHeight - 8;
+
+    setActionMenuOpen(productId);
+    setActionMenuPosition({
+      left: Math.max(8, Math.min(buttonBounds.right - menuWidth, window.innerWidth - menuWidth - 8)),
+      top: openAbove ? Math.max(8, buttonBounds.top - menuHeight - 4) : buttonBounds.bottom + 4,
+    });
+  }
 
   function updateForm(field, value) {
     setForm((current) => ({ ...current, [field]: value }));
@@ -823,23 +849,11 @@ export default function Inventory() {
                               <button
                                 className="inventory-row-action"
                                 type="button"
-                                onClick={() =>
-                                  setActionMenuOpen(
-                                    actionMenuOpen === product.id
-                                      ? null
-                                      : product.id,
-                                  )
-                                }
+                                onClick={(event) => toggleActionMenu(event, product.id)}
                                 aria-label="More actions"
                               >
                                 <MoreVertical size={16} />
                               </button>
-                              <ActionMenu
-                                isOpen={actionMenuOpen === product.id}
-                                onEdit={() => handleEditProduct(product)}
-                                onDelete={() => deleteProduct(product.id)}
-                                onClose={() => setActionMenuOpen(null)}
-                              />
                             </td>
                           </tr>
                         ))
@@ -917,23 +931,11 @@ export default function Inventory() {
                           <button
                             className="inventory-row-action"
                             type="button"
-                            onClick={() =>
-                              setActionMenuOpen(
-                                actionMenuOpen === product.id
-                                  ? null
-                                  : product.id,
-                              )
-                            }
+                            onClick={(event) => toggleActionMenu(event, product.id)}
                             aria-label={`Actions for ${product.name}`}
                           >
                             <MoreVertical size={18} />
                           </button>
-                          <ActionMenu
-                            isOpen={actionMenuOpen === product.id}
-                            onEdit={() => handleEditProduct(product)}
-                            onDelete={() => deleteProduct(product.id)}
-                            onClose={() => setActionMenuOpen(null)}
-                          />
                         </div>
                       </article>
                     ))
@@ -1154,6 +1156,16 @@ export default function Inventory() {
         <LowStockModal
           lowStockProducts={lowStockProducts}
           onClose={() => setShowLowStockModal(false)}
+        />
+      )}
+      {actionMenuOpen && actionMenuPosition && (
+        <ActionMenu
+          position={actionMenuPosition}
+          onEdit={() => {
+            const product = products.find((item) => item.id === actionMenuOpen);
+            if (product) handleEditProduct(product);
+          }}
+          onDelete={() => deleteProduct(actionMenuOpen)}
         />
       )}
       {toast && (
@@ -1549,11 +1561,11 @@ function LowStockModal({ lowStockProducts, onClose }) {
   );
 }
 
-function ActionMenu({ isOpen, onEdit, onDelete, onClose }) {
-  if (!isOpen) return null;
+function ActionMenu({ position, onEdit, onDelete }) {
   return (
     <div
-      className="inventory-action-menu"
+      className="inventory-action-menu inventory-action-menu-fixed"
+      style={position}
       onMouseDown={(e) => e.stopPropagation()}
     >
       <button type="button" onClick={onEdit}>

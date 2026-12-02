@@ -3,6 +3,7 @@ import { Bell, X } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/useAuth'
 import { supabase } from '../lib/supabase'
+import { isInvoiceOverdue } from '../lib/invoiceStatus'
 
 const DISMISS_MS = 12 * 60 * 60 * 1000
 function readDismissals(key) {
@@ -47,10 +48,9 @@ export default function DashboardAlerts() {
         if (quantity <= threshold) entries.push({ id: `product-${product.id}`, title: quantity === 0 ? 'Out of stock' : 'Low stock', detail: `${product.name} · ${quantity} remaining`, path: `/dashboard/inventory?search=${encodeURIComponent(product.name)}` })
       }
       for (const invoice of invoices.data || []) {
-        if (invoice.payment_status === 'paid') continue
+        if (Number(invoice.total || 0) <= Number(invoice.paid_amount || 0)) continue
         const label = invoice.invoice_number || `INV-${invoice.id.slice(0, 4).toUpperCase()}`
-        const due = invoice.due_date ? new Date(`${invoice.due_date}T00:00:00`) : null
-        const overdue = invoice.payment_status === 'overdue' || (due && due < today)
+        const overdue = isInvoiceOverdue(invoice)
         const balance = Math.max(0, Number(invoice.total || 0) - Number(invoice.paid_amount || 0))
         entries.push({ id: `invoice-${invoice.id}`, title: overdue ? 'Overdue invoice' : 'Unpaid invoice', detail: `${label} · ₹${balance.toLocaleString('en-IN')} outstanding`, path: `/dashboard/billing?search=${encodeURIComponent(label)}` })
       }

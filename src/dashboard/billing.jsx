@@ -13,6 +13,7 @@ import { useAuth } from '../context/useAuth'
 import { useEntitlements } from '../hooks/useEntitlements'
 
 import { supabase } from '../lib/supabase'
+import { getInvoiceDisplayStatus } from '../lib/invoiceStatus'
 
 import DashboardSidebar from './DashboardSidebar'
 
@@ -78,6 +79,11 @@ export default function Billing() {
   const [orderItems, setOrderItems] = useState([])
 
   const [selectedInvoice, setSelectedInvoice] = useState(null)
+  const [paymentInvoice, setPaymentInvoice] = useState(null)
+  const [paymentAmount, setPaymentAmount] = useState('')
+  const [paymentError, setPaymentError] = useState('')
+  const [paymentSaving, setPaymentSaving] = useState(false)
+  const [refreshInvoices, setRefreshInvoices] = useState(0)
 
   const [currentPage, setCurrentPage] = useState(1)
 
@@ -91,6 +97,13 @@ export default function Billing() {
   const [statusFilter, setStatusFilter] = useState('')
 
   const [sortOrder, setSortOrder] = useState('latest')
+  const [revenueMonths, setRevenueMonths] = useState(6)
+  const [statusClock, setStatusClock] = useState(Date.now)
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setStatusClock(Date.now()), 60000)
+    return () => window.clearInterval(timer)
+  }, [])
 
   const [actionMenuOpen, setActionMenuOpen] = useState(null)
 
@@ -142,7 +155,7 @@ export default function Billing() {
 
       const current = businesses[0]
 
-      const ordersResult = await supabase.from('sales_orders').select('id, customer_id, total, subtotal, paid_amount, payment_status, sold_at, invoice_number, invoice_date, due_date, payment_terms, discount_amount, invoice_notes, invoice_terms, customers(name, email, phone)').eq('business_id', current.id).order('sold_at', { ascending: false }).limit(50)
+      const ordersResult = await supabase.from('sales_orders').select('id, customer_id, total, subtotal, paid_amount, payment_status, sold_at, invoice_number, invoice_date, due_date, payment_terms, discount_amount, invoice_notes, invoice_terms, customers(name, email, phone)').eq('business_id', current.id).order('sold_at', { ascending: false })
 
       const orderIds = (ordersResult.data || []).map((order) => order.id)
 
@@ -178,19 +191,20 @@ export default function Billing() {
 
     return () => { active = false }
 
-  }, [user.id, invoiceId])
+  }, [user.id, invoiceId, refreshInvoices])
 
 
 
   const totalBilled = orders.reduce((sum, order) => sum + Number(order.total || 0), 0)
 
-  const paidOrders = orders.filter((order) => order.payment_status === 'paid').length
+  const statusAt = new Date(statusClock)
+  const paidOrders = orders.filter((order) => getInvoiceDisplayStatus(order, statusAt) === 'paid').length
 
-  const pendingOrders = orders.filter((order) => order.payment_status === 'partial').length
+  const pendingOrders = orders.filter((order) => getInvoiceDisplayStatus(order, statusAt) === 'partial').length
 
-  const unpaidOrders = orders.filter((order) => order.payment_status === 'unpaid').length
+  const unpaidOrders = orders.filter((order) => getInvoiceDisplayStatus(order, statusAt) === 'unpaid').length
 
-  const overdueOrders = orders.filter((order) => order.payment_status === 'overdue').length
+  const overdueOrders = orders.filter((order) => getInvoiceDisplayStatus(order, statusAt) === 'overdue').length
 
   const pendingInvoiceCount = pendingOrders + unpaidOrders + overdueOrders
 
@@ -242,6 +256,23 @@ export default function Billing() {
 
   const revenueChange = previousPeriodRevenue > 0 ? ((currentPeriodRevenue - previousPeriodRevenue) / previousPeriodRevenue) * 100 : 0
 
+  const revenueOverview = useMemo(() => {
+    const now = new Date()
+    const months = Array.from({ length: revenueMonths * 2 }, (_, index) => {
+      const date = new Date(now.getFullYear(), now.getMonth() - (revenueMonths * 2 - 1 - index), 1)
+      return { key: `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`, month: date.toLocaleDateString('en-US', { month: 'short', year: '2-digit' }), revenue: 0 }
+    })
+    const lookup = Object.fromEntries(months.map((month) => [month.key, month]))
+    orders.forEach((order) => {
+      const month = lookup[getMonthKey(order.invoice_date || order.sold_at)]
+      if (month) month.revenue += Number(order.total || 0)
+    })
+    const previous = months.slice(0, revenueMonths).reduce((sum, month) => sum + month.revenue, 0)
+    const data = months.slice(revenueMonths)
+    const total = data.reduce((sum, month) => sum + month.revenue, 0)
+    return { data, total, change: previous ? ((total - previous) / previous) * 100 : null }
+  }, [orders, revenueMonths])
+
 
 
   const filteredOrders = useMemo(() => {
@@ -252,7 +283,7 @@ export default function Billing() {
 
       const matchesQuery = !normalized || [order.invoice_number, order.customers?.name, order.customers?.email, order.customers?.phone].some((value) => String(value || '').toLowerCase().includes(normalized))
 
-      const matchesStatus = !statusFilter || order.payment_status === statusFilter
+      const matchesStatus = !statusFilter || getInvoiceDisplayStatus(order, new Date(statusClock)) === statusFilter
 
       return matchesQuery && matchesStatus
 
@@ -270,7 +301,7 @@ export default function Billing() {
 
     })
 
-  }, [query, orders, sortOrder, statusFilter])
+  }, [query, orders, sortOrder, statusFilter, statusClock])
 
 
 
@@ -342,7 +373,7 @@ export default function Billing() {
 
     const buttonBounds = event.currentTarget.getBoundingClientRect()
 
-    const menuHeight = 130
+    const menuHeight = 170
 
     const openAbove = buttonBounds.bottom + menuHeight > window.innerHeight
 
@@ -359,6 +390,29 @@ export default function Billing() {
   }
 
 
+
+  async function recordPayment(event) {
+    event.preventDefault()
+    const totalCents = Math.round(Number(paymentInvoice.total) * 100)
+    const paidCents = Math.round(Number(paymentInvoice.paid_amount || 0) * 100)
+    const amount = Number(paymentAmount)
+    const amountCents = Math.round(amount * 100)
+    if (!Number.isFinite(amount) || amountCents <= 0 || amountCents > totalCents - paidCents || Math.abs(amount * 100 - amountCents) > 0.000001) {
+      setPaymentError('Enter an amount greater than zero and no more than the balance due, with at most two decimal places.')
+      return
+    }
+    setPaymentSaving(true)
+    setPaymentError('')
+    const newPaid = (paidCents + amountCents) / 100
+    const { data, error: updateError } = await supabase.from('sales_orders').update({ paid_amount: newPaid, payment_status: paidCents + amountCents === totalCents ? 'paid' : 'partial' }).eq('id', paymentInvoice.id).eq('business_id', business.id).eq('paid_amount', paymentInvoice.paid_amount || 0).select('id, paid_amount, payment_status').maybeSingle()
+    setPaymentSaving(false)
+    if (updateError || !data) {
+      setPaymentError(updateError?.message || 'This invoice changed. Close and reopen it before recording the payment.')
+      return
+    }
+    setOrders((current) => current.map((order) => order.id === data.id ? { ...order, ...data } : order))
+    setPaymentInvoice(null)
+  }
 
   async function deleteInvoice(orderId) {
 
@@ -398,9 +452,9 @@ export default function Billing() {
 
       {error && <p className="auth-error management-error" role="alert">{error}</p>}
 
-      <section className="management-table-wrap billing-invoices"><div className="billing-filter-row"><div className="billing-filter-heading"><h2>All Invoices ({filteredOrders.length})</h2><p>Track and manage all your invoices.</p></div><div className="billing-filter-controls"><label className="billing-list-search"><Search size={16} /><input type="search" value={query} onChange={(event) => { setQuery(event.target.value); setCurrentPage(1) }} placeholder="Search invoices..." aria-label="Search invoices" /></label><select value={statusFilter} onChange={(event) => { setStatusFilter(event.target.value); setCurrentPage(1) }} aria-label="Filter by status"><option value="">All Bills</option><option value="paid">Paid</option><option value="partial">Pending</option><option value="unpaid">Unpaid</option><option value="overdue">Overdue</option></select><select value={sortOrder} onChange={(event) => { setSortOrder(event.target.value); setCurrentPage(1) }} aria-label="Sort invoices"><option value="latest">Latest</option><option value="oldest">Oldest</option><option value="amount">Highest Amount</option></select></div></div><table className="management-table"><thead><tr><th>Invoice</th><th>Customer</th><th>Date</th><th>Amount</th><th>Status</th><th>Actions</th></tr></thead><tbody>{loading ? <tr><td colSpan="6">Loading...</td></tr> : orders.length === 0 ? <tr><td className="management-empty" colSpan="6">No sales recorded yet.</td></tr> : paginatedOrders.map((order) => <tr key={order.id}><td><strong>{order.invoice_number || `INV-${order.id.slice(0, 4).toUpperCase()}`}</strong></td><td><span className="billing-customer-cell"><span className="billing-customer-avatar">{(order.customers?.name || 'W').charAt(0)}</span><span>{order.customers?.name || 'Walk-in customer'}<small>{getInvoiceItems(order.id).length} items</small></span></span></td><td>{new Date(order.invoice_date || order.sold_at).toLocaleDateString()}</td><td><strong>{formatCurrency(order.total)}</strong></td><td><span className={`billing-payment-status ${order.payment_status}`}>{order.payment_status}</span></td><td className="billing-actions-cell"><button type="button" className="billing-more-button" onClick={(event) => toggleActionMenu(event, order.id)} aria-label="View invoice actions"><Ellipsis size={17} /></button></td></tr>)}</tbody></table><div className="billing-table-footer"><span>Showing {orders.length === 0 ? 0 : (activePage - 1) * INVOICES_PER_PAGE + 1}–{Math.min(activePage * INVOICES_PER_PAGE, orders.length)} of {orders.length} invoices</span><div className="inventory-pagination"><button type="button" onClick={() => setCurrentPage((page) => page - 1)} disabled={activePage === 1} aria-label="Previous page"><ChevronLeft size={16} /></button>{Array.from({ length: totalPages }, (_, index) => index + 1).map((page) => <button type="button" className={activePage === page ? 'is-active' : ''} onClick={() => setCurrentPage(page)} key={page}>{page}</button>)}<button type="button" onClick={() => setCurrentPage((page) => page + 1)} disabled={activePage === totalPages} aria-label="Next page"><ChevronRight size={16} /></button></div></div></section>
+      <section className="management-table-wrap billing-invoices"><div className="billing-filter-row"><div className="billing-filter-heading"><h2>All Invoices ({filteredOrders.length})</h2><p>Track and manage all your invoices.</p></div><div className="billing-filter-controls"><label className="billing-list-search"><Search size={16} /><input type="search" value={query} onChange={(event) => { setQuery(event.target.value); setCurrentPage(1) }} placeholder="Search invoices..." aria-label="Search invoices" /></label><select value={statusFilter} onChange={(event) => { setStatusFilter(event.target.value); setCurrentPage(1) }} aria-label="Filter by status"><option value="">All Bills</option><option value="paid">Paid</option><option value="partial">Pending</option><option value="unpaid">Unpaid</option><option value="overdue">Overdue</option></select><select value={sortOrder} onChange={(event) => { setSortOrder(event.target.value); setCurrentPage(1) }} aria-label="Sort invoices"><option value="latest">Latest</option><option value="oldest">Oldest</option><option value="amount">Highest Amount</option></select></div></div><table className="management-table"><thead><tr><th>Invoice</th><th>Customer</th><th>Date</th><th>Amount</th><th>Status</th><th>Actions</th></tr></thead><tbody>{loading ? <tr><td colSpan="6">Loading...</td></tr> : orders.length === 0 ? <tr><td className="management-empty" colSpan="6">No sales recorded yet.</td></tr> : paginatedOrders.map((order) => <tr key={order.id}><td><strong>{order.invoice_number || `INV-${order.id.slice(0, 4).toUpperCase()}`}</strong></td><td><span className="billing-customer-cell"><span className="billing-customer-avatar">{(order.customers?.name || 'W').charAt(0)}</span><span>{order.customers?.name || 'Walk-in customer'}<small>{getInvoiceItems(order.id).length} items</small></span></span></td><td>{new Date(order.invoice_date || order.sold_at).toLocaleDateString()}</td><td><strong>{formatCurrency(order.total)}</strong></td><td><span className={`billing-payment-status ${getInvoiceDisplayStatus(order, statusAt)}`}>{getInvoiceDisplayStatus(order, statusAt)}</span></td><td className="billing-actions-cell"><button type="button" className="billing-more-button" onClick={(event) => toggleActionMenu(event, order.id)} aria-label="View invoice actions"><Ellipsis size={17} /></button></td></tr>)}</tbody></table><div className="billing-table-footer"><span>Showing {orders.length === 0 ? 0 : (activePage - 1) * INVOICES_PER_PAGE + 1}–{Math.min(activePage * INVOICES_PER_PAGE, orders.length)} of {orders.length} invoices</span><div className="inventory-pagination"><button type="button" onClick={() => setCurrentPage((page) => page - 1)} disabled={activePage === 1} aria-label="Previous page"><ChevronLeft size={16} /></button>{Array.from({ length: totalPages }, (_, index) => index + 1).map((page) => <button type="button" className={activePage === page ? 'is-active' : ''} onClick={() => setCurrentPage(page)} key={page}>{page}</button>)}<button type="button" onClick={() => setCurrentPage((page) => page + 1)} disabled={activePage === totalPages} aria-label="Next page"><ChevronRight size={16} /></button></div></div></section>
 
-    </div><aside className="billing-reference-aside"><section className="billing-reference-card billing-revenue-card"><div className="billing-aside-card-heading"><h3>Revenue overview</h3><span>6 months⌄</span></div><strong>{formatCurrency(totalBilled)}</strong><span className="billing-revenue-change">{revenueChange >= 0 ? '↑' : '↓'} {Math.abs(revenueChange).toFixed(0)}% vs previous 6 months</span><div className="billing-recharts-wrap"><ResponsiveContainer width="100%" height="100%"><AreaChart data={monthlyRevenue} margin={{ top: 10, right: 4, bottom: 0, left: -20 }}><defs><linearGradient id="billing-revenue-fill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#10a466" stopOpacity={0.2} /><stop offset="100%" stopColor="#10a466" stopOpacity={0.01} /></linearGradient></defs><CartesianGrid vertical={false} stroke="#f0eeeb" /><XAxis dataKey="month" tickLine={false} axisLine={false} tickMargin={8} tick={{ fill: '#858b86', fontSize: 9 }} /><YAxis tickLine={false} axisLine={false} tick={{ fill: '#858b86', fontSize: 9 }} tickFormatter={(value) => value >= 1000 ? `₹${Math.round(value / 1000)}K` : `₹${Math.round(value)}`} width={38} /><Tooltip content={renderRevenueTooltip} cursor={{ stroke: '#c9c6c2', strokeDasharray: '3 3' }} /><Area type="monotone" dataKey="revenue" stroke="#10a466" strokeWidth={2.5} fill="url(#billing-revenue-fill)" dot={false} activeDot={{ r: 5, fill: '#10a466', stroke: '#fff', strokeWidth: 2 }} /></AreaChart></ResponsiveContainer></div></section><section className="billing-reference-card billing-payment-card"><h3>Payment status</h3><div className="billing-donut" style={{ '--paid': `${orders.length ? (paidOrders / orders.length) * 100 : 0}%`, '--pending': `${orders.length ? ((paidOrders + pendingOrders) / orders.length) * 100 : 0}%` }}><strong>{orders.length}<small>Invoices</small></strong></div><ul><li><b className="paid-dot" />Paid <span>{paidOrders}</span></li><li><b className="pending-dot" />Pending <span>{pendingOrders}</span></li><li><b className="unpaid-dot" />Unpaid <span>{unpaidOrders}</span></li><li><b className="overdue-dot" />Overdue <span>{overdueOrders}</span></li></ul></section><section className="billing-reference-card billing-growth-card"><span className="billing-growth-icon" aria-hidden="true"><Sparkles size={19} strokeWidth={2} /></span><div className="billing-growth-copy"><strong>Keep growing!</strong><p>Unlock more features for your business.</p><button type="button" onClick={() => navigate('/pricing')}>Explore pricing <ArrowUpRight size={14} /></button></div></section></aside></div>
+    </div><aside className="billing-reference-aside"><section className="billing-reference-card billing-revenue-card"><div className="billing-aside-card-heading"><h3>Revenue overview</h3><select className="billing-revenue-range" aria-label="Revenue time range" value={revenueMonths} onChange={(event) => setRevenueMonths(Number(event.target.value))}>{[3, 6, 12, 24].map((months) => <option key={months} value={months}>{months} months</option>)}</select></div><strong>{formatCurrency(revenueOverview.total)}</strong><span className="billing-revenue-change">{revenueOverview.change === null ? "No revenue in previous period" : `${revenueOverview.change >= 0 ? "↑" : "↓"} ${Math.abs(revenueOverview.change).toFixed(0)}% vs previous ${revenueMonths} months`}</span><div className="billing-recharts-wrap"><ResponsiveContainer width="100%" height="100%"><AreaChart data={revenueOverview.data} margin={{ top: 10, right: 4, bottom: 0, left: -20 }}><defs><linearGradient id="billing-revenue-fill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#10a466" stopOpacity={0.2} /><stop offset="100%" stopColor="#10a466" stopOpacity={0.01} /></linearGradient></defs><CartesianGrid vertical={false} stroke="#f0eeeb" /><XAxis dataKey="month" tickLine={false} axisLine={false} tickMargin={8} tick={{ fill: '#858b86', fontSize: 9 }} /><YAxis tickLine={false} axisLine={false} tick={{ fill: '#858b86', fontSize: 9 }} tickFormatter={(value) => value >= 1000 ? `₹${Math.round(value / 1000)}K` : `₹${Math.round(value)}`} width={38} /><Tooltip content={renderRevenueTooltip} cursor={{ stroke: '#c9c6c2', strokeDasharray: '3 3' }} /><Area type="monotone" dataKey="revenue" stroke="#10a466" strokeWidth={2.5} fill="url(#billing-revenue-fill)" dot={false} activeDot={{ r: 5, fill: '#10a466', stroke: '#fff', strokeWidth: 2 }} /></AreaChart></ResponsiveContainer></div></section><section className="billing-reference-card billing-payment-card"><h3>Payment status</h3><div className={`billing-donut ${orders.length ? "" : "is-empty"}`} style={{ '--paid': `${orders.length ? (paidOrders / orders.length) * 100 : 0}%`, '--pending': `${orders.length ? ((paidOrders + pendingOrders) / orders.length) * 100 : 0}%`, '--unpaid': `${orders.length ? ((paidOrders + pendingOrders + unpaidOrders) / orders.length) * 100 : 0}%` }}><strong>{orders.length}<small>Invoices</small></strong></div><ul><li><b className="paid-dot" />Paid <span>{paidOrders}</span></li><li><b className="pending-dot" />Pending <span>{pendingOrders}</span></li><li><b className="unpaid-dot" />Unpaid <span>{unpaidOrders}</span></li><li><b className="overdue-dot" />Overdue <span>{overdueOrders}</span></li></ul></section><section className="billing-reference-card billing-growth-card"><span className="billing-growth-icon" aria-hidden="true"><Sparkles size={19} strokeWidth={2} /></span><div className="billing-growth-copy"><strong>Keep growing!</strong><p>Unlock more features for your business.</p><button type="button" onClick={() => navigate('/pricing')}>Explore pricing <ArrowUpRight size={14} /></button></div></section></aside></div>
 
     </div><DashboardFooter /></section>{actionMenuOpen && actionMenuPosition && (() => {
 
@@ -408,9 +462,9 @@ export default function Billing() {
 
                 if (!order) return null
 
-                return <div className="billing-action-menu billing-action-menu-fixed" style={actionMenuPosition} onClick={(event) => event.stopPropagation()}><button type="button" onClick={() => { setSelectedInvoice(order); setActionMenuOpen(null); setActionMenuPosition(null) }}>View Invoice</button><button type="button" onClick={() => { downloadStoredInvoice(order); setActionMenuOpen(null); setActionMenuPosition(null) }}>Download PDF</button><button type="button" className="is-danger" onClick={() => { deleteInvoice(order.id) }}>Delete Invoice</button></div>
+                return <div className="billing-action-menu billing-action-menu-fixed" style={actionMenuPosition} onClick={(event) => event.stopPropagation()}><button type="button" onClick={() => { setSelectedInvoice(order); setActionMenuOpen(null); setActionMenuPosition(null) }}>View Invoice</button><button type="button" onClick={() => { downloadStoredInvoice(order); setActionMenuOpen(null); setActionMenuPosition(null) }}>Download PDF</button>{Number(order.paid_amount || 0) < Number(order.total) && <button type="button" onClick={() => { setPaymentInvoice(order); setPaymentAmount(""); setPaymentError(""); setActionMenuOpen(null); setActionMenuPosition(null) }}>Record payment</button>}<button type="button" className="is-danger" onClick={() => { deleteInvoice(order.id) }}>Delete Invoice</button></div>
 
-              })()}</div>{selectedInvoice && <StoredInvoiceModal invoice={selectedInvoice} items={getInvoiceItems(selectedInvoice.id)} onClose={() => setSelectedInvoice(null)} onDownload={() => downloadStoredInvoice(selectedInvoice)} business={business} />}{showInvoiceModal && business && <InvoiceModal business={business} initialCustomerId={preselectedCustomerId} onClose={() => setShowInvoiceModal(false)} />}</main>
+              })()}</div>{selectedInvoice && <StoredInvoiceModal invoice={selectedInvoice} items={getInvoiceItems(selectedInvoice.id)} onClose={() => setSelectedInvoice(null)} onDownload={() => downloadStoredInvoice(selectedInvoice)} business={business} />}{showInvoiceModal && business && <InvoiceModal business={business} initialCustomerId={preselectedCustomerId} onClose={() => { setShowInvoiceModal(false); setRefreshInvoices((value) => value + 1) }} />}{paymentInvoice && <div className="inventory-modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget && !paymentSaving) setPaymentInvoice(null) }}><section className="inventory-modal" role="dialog" aria-modal="true" aria-labelledby="record-payment-title"><form onSubmit={recordPayment}><header className="inventory-modal-header"><div><h2 id="record-payment-title">Record payment</h2><p>{paymentInvoice.customers?.name || "Walk-in customer"} · {paymentInvoice.invoice_number || "Invoice"}</p></div><button type="button" className="inventory-modal-close" aria-label="Close" disabled={paymentSaving} onClick={() => setPaymentInvoice(null)}><X size={18} /></button></header><div className="inventory-modal-body"><p>Invoice total: {formatCurrency(paymentInvoice.total)}<br />Already paid: {formatCurrency(paymentInvoice.paid_amount || 0)}<br /><strong>Balance due: {formatCurrency(Math.max(0, Number(paymentInvoice.total) - Number(paymentInvoice.paid_amount || 0)))}</strong></p><label className="inventory-modal-field"><span>Payment received</span><input type="number" min="0.01" step="0.01" required autoFocus value={paymentAmount} onChange={(event) => setPaymentAmount(event.target.value)} /></label>{paymentError && <p className="auth-error" role="alert">{paymentError}</p>}</div><footer className="inventory-modal-footer"><button type="button" className="inventory-modal-cancel" disabled={paymentSaving} onClick={() => setPaymentInvoice(null)}>Cancel</button><button type="submit" className="inventory-modal-submit" disabled={paymentSaving}>{paymentSaving ? "Saving..." : "Save payment"}</button></footer></form></section></div>}</main>
 
 }
 
@@ -424,7 +478,7 @@ function StoredInvoiceModal({ invoice, items, onClose, onDownload, business }) {
 
       <header className="invoice-preview-topbar"><div><h2 id="stored-invoice-title">Invoice {invoice.invoice_number || `#${invoice.id.slice(0, 6).toUpperCase()}`}</h2><p>Saved invoice</p></div><button type="button" className="dashboard-activity-modal-close" onClick={onClose} aria-label="Close invoice"><X size={17} /></button></header>
 
-      <div className="dashboard-activity-modal-body invoice-preview-body"><article className="invoice-paper"><div className="invoice-paper-brand"><div><h2>{business?.name || 'OPULIT'}</h2><strong>{business?.business_type || 'Business'}</strong></div><div className="invoice-paper-number"><strong>INVOICE</strong><span>#{invoice.invoice_number || invoice.id.slice(0, 6).toUpperCase()}</span></div></div><div className="invoice-bill-to"><span>Bill To</span><strong>{invoice.customers?.name || 'Walk-in customer'}</strong><small>{invoice.customers?.email || invoice.customers?.phone || 'No contact details'}</small></div><div className="invoice-preview-table"><div className="invoice-preview-table-head"><span>#</span><span>Product</span><span>Qty</span><span>Price</span><span>Total</span></div>{items.map((item, index) => <div className="invoice-preview-table-row" key={item.order_id + item.inventory_products?.name}><span>{index + 1}</span><span><strong>{item.inventory_products?.name || 'Product'}</strong><small>SKU: {item.inventory_products?.sku || 'Not set'}</small></span><span>{item.quantity}</span><span>{formatCurrency(item.unit_price)}</span><span>{formatCurrency(Number(item.unit_price) * Number(item.quantity))}</span></div>)}</div><div className="invoice-paper-totals"><b>Total <strong>{formatCurrency(invoice.total)}</strong></b></div><div className="invoice-paper-note"><span>Notes</span><p>{invoice.invoice_notes || '—'}</p></div><div className="invoice-paper-note"><span>Terms & Conditions</span><p>{invoice.invoice_terms || '—'}</p></div></article></div><footer className="invoice-modal-footer"><button type="button" className="inventory-modal-cancel" onClick={onClose}>Close</button><button type="button" className="inventory-modal-submit" onClick={onDownload}>Download invoice</button></footer>
+      <div className="dashboard-activity-modal-body invoice-preview-body"><article className="invoice-paper"><div className="invoice-paper-brand"><div><h2>{business?.name || 'OPULIT'}</h2><strong>{business?.business_type || 'Business'}</strong></div><div className="invoice-paper-number"><strong>INVOICE</strong><span>#{invoice.invoice_number || invoice.id.slice(0, 6).toUpperCase()}</span></div></div><div className="invoice-bill-to"><span>Bill To</span><strong>{invoice.customers?.name || 'Walk-in customer'}</strong><small>{invoice.customers?.email || invoice.customers?.phone || 'No contact details'}</small></div><div className="invoice-preview-table"><div className="invoice-preview-table-head"><span>#</span><span>Product</span><span>Qty</span><span>Price</span><span>Total</span></div>{items.map((item, index) => <div className="invoice-preview-table-row" key={item.order_id + item.inventory_products?.name}><span>{index + 1}</span><span><strong>{item.inventory_products?.name || 'Product'}</strong><small>SKU: {item.inventory_products?.sku || 'Not set'}</small></span><span>{item.quantity}</span><span>{formatCurrency(item.unit_price)}</span><span>{formatCurrency(Number(item.unit_price) * Number(item.quantity))}</span></div>)}</div><div className="invoice-paper-totals"><b>Total <strong>{formatCurrency(invoice.total)}</strong></b><span>Paid <strong>{formatCurrency(invoice.paid_amount || 0)}</strong></span><span>Balance due <strong>{formatCurrency(Math.max(0, Number(invoice.total) - Number(invoice.paid_amount || 0)))}</strong></span></div><div className="invoice-paper-note"><span>Notes</span><p>{invoice.invoice_notes || '—'}</p></div><div className="invoice-paper-note"><span>Terms & Conditions</span><p>{invoice.invoice_terms || '—'}</p></div></article></div><footer className="invoice-modal-footer"><button type="button" className="inventory-modal-cancel" onClick={onClose}>Close</button><button type="button" className="inventory-modal-submit" onClick={onDownload}>Download invoice</button></footer>
 
     </section>
 
@@ -442,8 +496,8 @@ export function InvoiceModal({ business, initialCustomerId = '', onClose }) {
   const [productId, setProductId] = useState('')
   const [quantity, setQuantity] = useState('1')
   const [customerId, setCustomerId] = useState(initialCustomerId)
-  const paymentStatus = 'paid'
-  const paidAmount = ''
+  const [paymentStatus, setPaymentStatus] = useState('paid')
+  const [paidAmount, setPaidAmount] = useState('')
   const [invoiceNumber, setInvoiceNumber] = useState(() => `INV-${Date.now().toString().slice(-6)}`)
   const [invoiceDate, setInvoiceDate] = useState(() => new Date().toISOString().slice(0, 10))
   const [dueDate, setDueDate] = useState(() => new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10))
@@ -527,6 +581,10 @@ export function InvoiceModal({ business, initialCustomerId = '', onClose }) {
     event.preventDefault()
     if (!selectedProduct || saleQuantity < 1 || saleQuantity > selectedProduct.quantity) {
       setError('Select a product and a valid quantity in stock.')
+      return
+    }
+    if (paymentStatus === 'partial' && (!Number.isFinite(Number(paidAmount)) || Number(paidAmount) <= 0 || Number(paidAmount) >= total || Math.abs(Number(paidAmount) * 100 - Math.round(Number(paidAmount) * 100)) > 0.000001)) {
+      setError('Enter a partial payment greater than zero and less than the invoice total, with at most two decimal places.')
       return
     }
     setSaving(true)
@@ -688,7 +746,14 @@ export function InvoiceModal({ business, initialCustomerId = '', onClose }) {
               {selectedProduct && <div className="invoice-product-row"><span className="invoice-product-thumb">{selectedProduct.image_url ? <img src={selectedProduct.image_url} alt="" /> : <Package size={14} />}</span><strong>{selectedProduct.name}<small>SKU: {selectedProduct.sku || 'Not set'}</small></strong><span>{formatCurrency(selectedProduct.selling_price)}</span><input aria-label="Product quantity" min="1" max={selectedProduct.quantity} type="number" value={quantity} onChange={(event) => setQuantity(event.target.value)} /><label className="invoice-discount"><input aria-label="Discount" min="0" max={subtotal} type="number" value={discount} onChange={(event) => setDiscount(event.target.value)} />%</label><strong>{formatCurrency(total)}</strong></div>}
               {selectedProduct && <p className="invoice-add-product">+ Add Product</p>}
             </InvoiceFormSection>
-            <InvoiceFormSection number="4" title="Additional Options">
+            <InvoiceFormSection number="4" title="Payment">
+              <div className="invoice-form-grid">
+                <label className="invoice-wide-field"><span>Payment status</span><select value={paymentStatus} onChange={(event) => setPaymentStatus(event.target.value)}><option value="paid">Paid in full</option><option value="unpaid">Unpaid</option><option value="partial">Partially paid</option></select></label>
+                {paymentStatus === 'partial' && <label className="invoice-wide-field"><span>Amount received</span><input type="number" min="0.01" step="0.01" required value={paidAmount} onChange={(event) => setPaidAmount(event.target.value)} /></label>}
+              </div>
+              <div className="invoice-address"><span>Balance due</span><strong>{formatCurrency(Math.max(0, total - (paymentStatus === 'paid' ? total : paymentStatus === 'partial' ? Number(paidAmount) || 0 : 0)))}</strong></div>
+            </InvoiceFormSection>
+            <InvoiceFormSection number="5" title="Additional Options">
               <label className="invoice-wide-field"><span>Notes (Optional)</span><textarea value={notes} onChange={(event) => setNotes(event.target.value)} /></label>
               <label className="invoice-wide-field"><span>Terms & Conditions (Optional)</span><textarea value={terms} onChange={(event) => setTerms(event.target.value)} /></label>
             </InvoiceFormSection>
@@ -709,7 +774,7 @@ export function InvoiceModal({ business, initialCustomerId = '', onClose }) {
             <div className="invoice-paper-meta"><span><b>Invoice Date</b>{invoice.invoiceDate}</span><span><b>Due Date</b>{invoice.dueDate}</span><span><b>Payment Terms</b>{invoice.paymentTerms}</span></div>
             <div className="invoice-bill-to"><span>Bill To</span><strong>{invoice.customer?.name || 'Walk-in customer'}</strong><small>{invoice.customer?.email || invoice.customer?.phone || 'No contact details'}</small></div>
             <div className="invoice-preview-table"><div className="invoice-preview-table-head"><span>#</span><span>Product</span><span>Qty</span><span>Price (₹)</span><span>Total (₹)</span></div><div className="invoice-preview-table-row"><span>1</span><span><strong>{invoice.product.name}</strong><small>SKU: {invoice.product.sku || 'Not set'}</small></span><span>{invoice.quantity}</span><span>{Number(invoice.product.selling_price).toLocaleString('en-IN')}</span><span>{Number(invoice.order.total).toLocaleString('en-IN')}</span></div></div>
-            <div className="invoice-paper-totals"><span>Subtotal <strong>{formatCurrency(invoice.order.subtotal || invoice.order.total)}</strong></span><span>Discount <strong>- {formatCurrency(invoice.discountAmount)}</strong></span><span>Tax <strong>{formatCurrency(0)}</strong></span><b>Total <strong>{formatCurrency(invoice.order.total)}</strong></b></div>
+            <div className="invoice-paper-totals"><span>Subtotal <strong>{formatCurrency(invoice.order.subtotal || invoice.order.total)}</strong></span><span>Discount <strong>- {formatCurrency(invoice.discountAmount)}</strong></span><span>Tax <strong>{formatCurrency(0)}</strong></span><b>Total <strong>{formatCurrency(invoice.order.total)}</strong></b><span>Paid <strong>{formatCurrency(invoice.order.paid_amount || 0)}</strong></span><span>Balance due <strong>{formatCurrency(Math.max(0, Number(invoice.order.total) - Number(invoice.order.paid_amount || 0)))}</strong></span></div>
             <div className="invoice-paper-note"><span>Notes</span><p>{designText.notes}</p></div>
             <div className="invoice-paper-note"><span>Terms & Conditions</span><p>{designText.terms}</p></div>
           </article>

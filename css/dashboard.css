@@ -2125,6 +2125,8 @@
 
 .inventory-action-menu { position: absolute; right: 0; top: calc(100% + 4px); z-index: 10; display: flex; flex-direction: column; min-width: 140px; padding: 5px; border: 1px solid #e2e5e7; border-radius: 10px; background: #fff; box-shadow: 0 8px 22px rgba(20, 24, 28, .14); }
 
+.inventory-action-menu-fixed { position: fixed; top: auto; right: auto; z-index: 100; }
+
 
 
 /* Keep menus for the final rows inside the scrollable table area. */
@@ -2768,7 +2770,8 @@
 
 
 
-.billing-donut { display: grid; place-items: center; width: 88px; height: 88px; border-radius: 50%; background: conic-gradient(#2eb66b 0 var(--paid), #3689ed var(--paid) var(--pending), #f3ae35 var(--pending) 92%, #f24b55 92%); }
+.billing-donut { display: grid; place-items: center; width: 88px; height: 88px; border-radius: 50%; background: conic-gradient(#2eb66b 0 var(--paid), #3689ed var(--paid) var(--pending), #f3ae35 var(--pending) var(--unpaid), #f24b55 var(--unpaid) 100%); }
+.billing-donut.is-empty { background: #e9eeeb; }
 
 
 
@@ -3174,6 +3177,11 @@
 .billing-recharts-wrap .recharts-tooltip-wrapper { z-index: 3; }
 
 .billing-chart-tooltip { min-width: 116px; }
+.billing-revenue-range { border: 1px solid #e2e7e4; border-radius: 99px; background: #fff; color: #58666d; padding: 6px 9px; font: inherit; font-size: 10px; cursor: pointer; }
+.billing-chart-tooltip { padding: 12px 14px; border: 1px solid #dceae2; border-radius: 10px; background: #fff; box-shadow: 0 8px 24px rgba(20, 50, 35, .16); }
+.billing-chart-tooltip strong { color: #253a30; margin-bottom: 8px; }
+.billing-chart-tooltip span { color: #6b7971; }
+.billing-chart-tooltip b { color: #078853; }
 
 .billing-payment-card { grid-template-columns: 102px 1fr; gap: 14px; padding: 20px; }
 

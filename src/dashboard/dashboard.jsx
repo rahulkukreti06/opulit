@@ -3,6 +3,7 @@ import { useLocation, useNavigate } from 'react-router-dom'
 import { ArrowDownRight, ArrowRight, ArrowUpRight, ChevronDown, CreditCard, Dumbbell, FileText, IndianRupee, MoreHorizontal, Package, ReceiptText, Scissors, Search, ShoppingCart, Stethoscope, Store, UserRound, Users, UsersRound, X } from 'lucide-react'
 import { useAuth } from '../context/useAuth'
 import { supabase } from '../lib/supabase'
+import { isInvoiceOverdue } from '../lib/invoiceStatus'
 import { rememberBusinessId } from '../hooks/useBusinessLookup'
 import DashboardSidebar from './DashboardSidebar'
 import DashboardHeader from './DashboardHeader'
@@ -108,7 +109,7 @@ export default function Dashboard() {
     let active = true
     async function loadAnalytics() {
       const [ordersResult, customersResult, productsResult, membershipsResult] = await Promise.all([
-        supabase.from('sales_orders').select('id, customer_id, total, paid_amount, payment_status, sold_at, created_at, invoice_number').eq('business_id', businesses[0].id).eq('status', 'completed').order('sold_at', { ascending: true }),
+        supabase.from('sales_orders').select('id, customer_id, total, paid_amount, payment_status, sold_at, created_at, invoice_number, due_date').eq('business_id', businesses[0].id).eq('status', 'completed').order('sold_at', { ascending: true }),
         supabase.from('customers').select('id, name, created_at').eq('business_id', businesses[0].id).order('created_at', { ascending: false }),
         supabase.from('inventory_products').select('id, name, quantity, low_stock_alert, created_at').eq('business_id', businesses[0].id).order('created_at', { ascending: false }),
         supabase.from('memberships').select('id, next_payment_due_at').eq('business_id', businesses[0].id),
@@ -226,7 +227,7 @@ export default function Dashboard() {
         const threshold = Number(product.low_stock_alert)
         return product.quantity === 0 || product.quantity <= (threshold > 0 ? threshold : 5)
       })
-      const overdueOrders = (orders || []).filter((order) => order.payment_status !== 'paid')
+      const overdueOrders = (orders || []).filter((order) => isInvoiceOverdue(order))
       const overdueAmount = overdueOrders.reduce((total, order) => total + Math.max(0, Number(order.total || 0) - Number(order.paid_amount || 0)), 0)
       const today = new Date()
       today.setHours(0, 0, 0, 0)
