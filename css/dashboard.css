@@ -3,10 +3,17 @@
 .dashboard-workspace { display: grid; grid-template-columns: 224px minmax(0, 1fr); min-height: 100vh; background: #fff; align-items: start; }
 
 .dashboard-sidebar { position: sticky; top: 0; align-self: start; height: 100vh; border-right: 1px solid #ececec; background: #fff; padding: 22px 10px; box-sizing: border-box; }
+@media (min-width: 761px) { .dashboard-sidebar { display: flex; flex-direction: column; } }
 
 .dashboard-sidebar-brand { padding: 0 10px; color: #121212; font-size: 20px; font-weight: 700; letter-spacing: .08em; }
 
 .dashboard-sidebar-nav { display: grid; align-items: stretch; gap: 4px; margin-top: 24px; }
+.dashboard-install-card { display: flex; gap: 10px; margin: auto 2px 12px; padding: 12px 10px; border: 1px solid #e8e7e5; border-radius: 11px; background: #fafaf9; color: #292b2e; }
+.dashboard-install-icon { display: grid; flex: 0 0 auto; place-items: center; width: 30px; height: 30px; border-radius: 8px; background: #ededeb; color: #252629; }
+.dashboard-install-card strong { display: block; font-size: 12px; font-weight: 700; }
+.dashboard-install-card p { margin: 3px 0 8px; color: #77736e; font-size: 10px; line-height: 1.35; }
+.dashboard-install-card button { border: 0; border-radius: 7px; background: #171819; color: #fff; cursor: pointer; padding: 7px 9px; font: inherit; font-size: 10px; font-weight: 650; }
+.dashboard-install-card small { display: block; margin-top: 7px; color: #68645f; font-size: 9px; line-height: 1.35; }
 
 .dashboard-sidebar-item { display: flex; flex-wrap: nowrap; align-items: center; justify-content: flex-start !important; gap: 14px; width: 100%; min-height: 42px; margin: 0; padding: 0 12px; box-sizing: border-box; border: 0; border-radius: 8px; background: transparent; color: #292b2e; cursor: pointer; font: inherit; font-size: 13.5px; font-weight: 550; text-align: left; text-decoration: none; white-space: nowrap; transition: background .2s ease, color .2s ease; }
 
@@ -1643,6 +1650,13 @@
 
 .settings-menu, .settings-panel { border: 1px solid #ece7e3; border-radius: 12px; background: #fff; box-shadow: 0 3px 14px rgba(20, 20, 20, .025); }
 .settings-menu { padding: 8px; }
+.settings-menu-item { cursor: pointer; transition: background .2s ease; }
+.settings-menu-item:hover { background: #f7f6f4; }
+.settings-menu-item:focus-visible { outline: 2px solid #252629; outline-offset: -2px; }
+.settings-menu-item strong { font-size: 13px; }
+.settings-menu-item small { font-size: 11px; line-height: 1.4; }
+.settings-panel-header h2 { font-size: 20px; }
+.settings-panel-header p { font-size: 13px; line-height: 1.5; }
 .settings-menu-item { display: flex; width: 100%; align-items: flex-start; gap: 12px; padding: 11px 10px; border: 0; border-radius: 8px; background: transparent; color: #4c5359; text-align: left; }
 
 
@@ -5505,4 +5519,48 @@
   .subscription-actions button { width: 100%; justify-content: center; }
   .features-grid { grid-template-columns: 1fr; }
 }
+
+/* Settings */
+.settings-page-heading { margin: 8px 0 28px; }
+.settings-eyebrow, .settings-menu-label { color: #88817a; font-size: 10px; font-weight: 700; letter-spacing: .12em; }
+.settings-page-heading h1 { margin-top: 9px; font-size: 36px; }
+.settings-page-heading p { margin-top: 10px; font-size: 14px; }
+.settings-layout { grid-template-columns: 250px minmax(0, 1fr); gap: 22px; }
+.settings-menu, .settings-panel { border-radius: 16px; border-color: #eae5df; box-shadow: 0 8px 28px rgba(41, 32, 23, .035); }
+.settings-menu { padding: 12px; }
+.settings-menu-label { padding: 10px 12px 12px; }
+.settings-menu-item { padding: 14px 12px; align-items: center; gap: 12px; }
+.settings-menu-item.is-active { background: #f2efeb; }
+.settings-menu-item strong { font-size: 13px; }
+.settings-menu-item small { font-size: 11px; line-height: 1.4; }
+.settings-panel { padding: 28px; }
+.settings-panel-header { padding-bottom: 24px; align-items: center; }
+.settings-panel-header h2 { font-size: 21px; }
+.settings-panel-header p { font-size: 13px; line-height: 1.5; }
+.settings-header-actions { display: flex; gap: 8px; align-items: center; }
+.settings-logo-row { margin-top: 24px; padding: 18px; border: 1px solid #eee9e3; border-radius: 12px; background: #faf8f5; }
+.settings-logo { flex-shrink: 0; border-radius: 14px; }
+.settings-logo-row h3, .settings-section h3 { font-size: 14px; }
+.settings-logo-row p { font-size: 12px; }
+.settings-section { padding-top: 28px; }
+.settings-section h3 { margin-bottom: 18px; }
+.settings-fields { gap: 18px; }
+.settings-plan-card { padding: 24px; border-radius: 12px; }
+.settings-shortcuts { margin-top: 36px; }
+.settings-shortcuts-heading h2 { margin: 8px 0 5px; font-size: 20px; letter-spacing: -.03em; }
+.settings-shortcuts-heading p { margin: 0; color: #817b75; font-size: 13px; }
+.settings-shortcut-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-top: 18px; }
+.settings-shortcut { display: flex; align-items: center; gap: 12px; min-width: 0; padding: 16px; border: 1px solid #eae5df; border-radius: 13px; background: #fff; color: #242629; text-decoration: none; transition: border-color .2s, transform .2s; }
+.settings-shortcut:hover { border-color: #aaa098; transform: translateY(-2px); }
+.settings-shortcut:focus-visible { outline: 2px solid #252629; outline-offset: 2px; }
+.settings-shortcut-icon { display: grid; place-items: center; width: 38px; height: 38px; flex-shrink: 0; border-radius: 10px; background: #f4f1ed; }
+.settings-shortcut strong, .settings-shortcut small { display: block; }
+.settings-shortcut strong { font-size: 13px; }
+.settings-shortcut small { margin-top: 4px; color: #817b75; font-size: 11px; line-height: 1.35; }
+.settings-shortcut-arrow { margin-left: auto; flex-shrink: 0; color: #938c85; }
+@media (max-width: 1100px) { .settings-shortcut-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 900px) { .settings-layout { grid-template-columns: 1fr; } .settings-menu-label { grid-column: 1 / -1; } }
+@media (max-width: 560px) { .settings-panel { padding: 20px; } .settings-header-actions { width: 100%; flex-wrap: wrap; } .settings-shortcut-grid { grid-template-columns: 1fr; } }
+
+@media (max-width: 760px) { .dashboard-install-card { display: none; } }
 

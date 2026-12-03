@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react'
-import { BarChart3, ChevronDown, CreditCard, FileText, LayoutDashboard, Package, Settings, Store, UserRound, Users } from 'lucide-react'
+import { BarChart3, ChevronDown, CreditCard, Download, FileText, LayoutDashboard, Package, Settings, Store, UserRound, Users } from 'lucide-react'
 import { NavLink } from 'react-router-dom'
 import { useAuth } from '../context/useAuth'
 import { supabase } from '../lib/supabase'
 import FeatureComingSoonModal from './FeatureComingSoonModal'
+import { usePwa } from '../pwa/PwaProvider'
 
 const navigationItems = [
   { label: 'Overview', icon: LayoutDashboard, path: '/dashboard' },
@@ -20,6 +21,7 @@ export default function DashboardSidebar() {
   const { user } = useAuth()
   const [business, setBusiness] = useState(null)
   const [comingSoonFeature, setComingSoonFeature] = useState(null)
+  const { install, installHelp, isInstalled } = usePwa()
 
   useEffect(() => {
     let active = true
@@ -50,6 +52,15 @@ export default function DashboardSidebar() {
         <span>{label}</span>
       </button>)}
     </nav>
+    {!isInstalled && <section className="dashboard-install-card" aria-label="Install Opulit">
+      <span className="dashboard-install-icon"><Download size={16} strokeWidth={2} /></span>
+      <div>
+        <strong>Get the Opulit App</strong>
+        <p>Access your business directly from your device.</p>
+        <button type="button" onClick={install}>Install Opulit</button>
+        {installHelp && <small role="status">{installHelp}</small>}
+      </div>
+    </section>}
     <button className="dashboard-business-switcher" type="button" aria-label={`Current business: ${businessName}`}>
       <span className="dashboard-business-icon"><Store size={16} strokeWidth={1.8} /></span>
       <span className="dashboard-business-copy">
