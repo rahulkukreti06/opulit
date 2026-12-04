@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { BarChart3, ChevronRight, CreditCard, Download, Ellipsis, FileText, House, LayoutDashboard, Package, Settings, UserRound, Users, X } from 'lucide-react'
 import FeatureComingSoonModal from './FeatureComingSoonModal'
@@ -9,7 +9,12 @@ export default function DashboardMobileNav() {
   const navigate = useNavigate()
   const [moreOpen, setMoreOpen] = useState(false)
   const [comingSoonFeature, setComingSoonFeature] = useState(null)
-  const { canInstall, install, installHelp, isInstalled } = usePwa()
+  const installHelpRef = useRef(null)
+  const { install, installHelp, isInstalled } = usePwa()
+
+  useEffect(() => {
+    if (moreOpen && installHelp) installHelpRef.current?.scrollIntoView({ block: 'nearest' })
+  }, [moreOpen, installHelp])
 
   const navItems = [
     { path: '/dashboard', label: 'Home', icon: House },
@@ -58,7 +63,6 @@ export default function DashboardMobileNav() {
 
   const handleInstall = () => {
     install()
-    if (canInstall) setMoreOpen(false)
   }
 
   return (
@@ -86,7 +90,7 @@ export default function DashboardMobileNav() {
         <div className="dashboard-mobile-more-backdrop" onMouseDown={(event) => {
           if (event.target === event.currentTarget) setMoreOpen(false)
         }}>
-          <aside className="dashboard-mobile-more-panel" role="dialog" aria-modal="true" aria-label="More dashboard options">
+          <aside className="dashboard-mobile-more-panel" role="dialog" aria-modal="true" aria-label="More dashboard options" data-lenis-prevent>
             <header className="dashboard-mobile-more-header">
               <div>
                 <strong>OPULIT</strong>
@@ -138,7 +142,7 @@ export default function DashboardMobileNav() {
                 )
               })}
             </nav>
-            {!canInstall && installHelp && <p className="dashboard-mobile-install-help" role="status">{installHelp}</p>}
+            {installHelp && <p ref={installHelpRef} className="dashboard-mobile-install-help" role="status">{installHelp}</p>}
           </aside>
         </div>
       )}

@@ -11,10 +11,11 @@ function standalone() {
   return window.matchMedia?.('(display-mode: standalone)').matches || window.navigator.standalone === true
 }
 
-function safariInstructions() {
-  const ios = /iPad|iPhone|iPod/.test(navigator.userAgent)
-  if (ios) return 'In Safari, tap Share, then Add to Home Screen.'
-  return 'Use your browser menu and choose Install Opulit or Add to Dock.'
+function installInstructions() {
+  const agent = navigator.userAgent
+  if (/iPad|iPhone|iPod/.test(agent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) return 'Open this page in Safari, tap Share, then Add to Home Screen.'
+  if (/Android/i.test(agent)) return 'Open your browser menu (⋮), then tap Install app or Add to Home screen. If Opulit is already installed, open it from your apps.'
+  return 'Open your browser menu and choose Install Opulit or Install app.'
 }
 
 export function PwaProvider({ children }) {
@@ -66,7 +67,7 @@ export function PwaProvider({ children }) {
       if (!state.busy && !state.dirty) queueSafeActivation()
     })
     const onBeforeInstall = (event) => { event.preventDefault(); setDeferredPrompt(event); setInstallHelp('') }
-    const onInstalled = () => { setInstalled(true); setDeferredPrompt(null); setInstallHelp('') }
+    const onInstalled = () => { setInstalled(standalone()); setDeferredPrompt(null); setInstallHelp('Opulit is installed. Open it from your device’s apps.') }
     const onOnline = () => setOffline(false)
     const onOffline = () => setOffline(true)
     window.addEventListener('beforeinstallprompt', onBeforeInstall)
@@ -106,11 +107,15 @@ export function PwaProvider({ children }) {
   }, [queueSafeActivation, reloadAfterControllerChange])
 
   const install = useCallback(async () => {
-    if (!deferredPrompt) { setInstallHelp(safariInstructions()); return }
-    deferredPrompt.prompt()
-    const result = await deferredPrompt.userChoice
-    if (result.outcome === 'accepted') setInstallHelp('Installing Opulit…')
+    if (!deferredPrompt) { setInstallHelp(installInstructions()); return }
     setDeferredPrompt(null)
+    try {
+      await deferredPrompt.prompt()
+      const result = await deferredPrompt.userChoice
+      setInstallHelp(result.outcome === 'accepted' ? 'Installing Opulit…' : installInstructions())
+    } catch {
+      setInstallHelp(installInstructions())
+    }
   }, [deferredPrompt])
 
   const value = useMemo(() => ({ canInstall: Boolean(deferredPrompt), install, installHelp, isInstalled, safe }), [deferredPrompt, install, installHelp, isInstalled, safe])
