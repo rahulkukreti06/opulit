@@ -1,13 +1,15 @@
 import { useEffect, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { BarChart3, ChevronRight, CreditCard, Ellipsis, FileText, House, LayoutDashboard, Package, Settings, UserRound, Users, X } from 'lucide-react'
+import { BarChart3, ChevronRight, CreditCard, Download, Ellipsis, FileText, House, LayoutDashboard, Package, Settings, UserRound, Users, X } from 'lucide-react'
 import FeatureComingSoonModal from './FeatureComingSoonModal'
+import { usePwa } from '../pwa/PwaProvider'
 
 export default function DashboardMobileNav() {
   const location = useLocation()
   const navigate = useNavigate()
   const [moreOpen, setMoreOpen] = useState(false)
   const [comingSoonFeature, setComingSoonFeature] = useState(null)
+  const { canInstall, install, installHelp, isInstalled } = usePwa()
 
   const navItems = [
     { path: '/dashboard', label: 'Home', icon: House },
@@ -26,6 +28,7 @@ export default function DashboardMobileNav() {
     { label: 'Memberships', icon: CreditCard, comingSoon: true },
     { label: 'Reports', icon: BarChart3, path: '/dashboard/reports' },
     { path: '/dashboard/settings', label: 'Settings', icon: Settings },
+    ...(!isInstalled ? [{ label: 'Install Opulit', icon: Download, action: 'install' }] : []),
   ]
 
   useEffect(() => {
@@ -52,6 +55,11 @@ export default function DashboardMobileNav() {
   }
 
   const handleMoreClick = () => setMoreOpen((isOpen) => !isOpen)
+
+  const handleInstall = () => {
+    install()
+    if (canInstall) setMoreOpen(false)
+  }
 
   return (
     <nav className="dashboard-mobile-nav">
@@ -103,6 +111,17 @@ export default function DashboardMobileNav() {
                     <span>{item.label}</span>
                     <ChevronRight size={16} strokeWidth={1.8} aria-hidden="true" />
                   </button>
+                ) : item.action === 'install' ? (
+                  <button
+                    key={item.label}
+                    type="button"
+                    className="dashboard-mobile-install-action"
+                    onClick={handleInstall}
+                  >
+                    <Icon size={19} strokeWidth={1.8} aria-hidden="true" />
+                    <span>Install Opulit</span>
+                    <ChevronRight size={16} strokeWidth={1.8} aria-hidden="true" />
+                  </button>
                 ) : (
                   <button
                     key={item.label}
@@ -119,6 +138,7 @@ export default function DashboardMobileNav() {
                 )
               })}
             </nav>
+            {!canInstall && installHelp && <p className="dashboard-mobile-install-help" role="status">{installHelp}</p>}
           </aside>
         </div>
       )}

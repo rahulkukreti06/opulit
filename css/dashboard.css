@@ -5193,6 +5193,23 @@
     color: #151617;
   }
 
+  .dashboard-mobile-more-list .dashboard-mobile-install-action {
+    margin-top: 6px;
+    background: #171819;
+    color: #fff;
+  }
+
+  .dashboard-mobile-more-list .dashboard-mobile-install-action > svg:last-child {
+    color: rgba(255, 255, 255, .72);
+  }
+
+  .dashboard-mobile-install-help {
+    margin: 10px 10px 0;
+    color: #77736d;
+    font-size: 11px;
+    line-height: 1.45;
+  }
+
   .dashboard-mobile-more-list button > svg:last-child {
     color: #aaa69f;
   }
