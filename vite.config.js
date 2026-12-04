@@ -11,7 +11,7 @@ export default defineConfig({
       includeAssets: ['opulit-icon-192.png', 'opulit-icon-512.png', 'apple-touch-icon.png'],
       manifest: {
         name: 'Opulit', short_name: 'Opulit', description: 'All-in-one business management software.',
-        start_url: '/', scope: '/', display: 'standalone', theme_color: '#424242', background_color: '#ffffff',
+        start_url: '/dashboard', scope: '/', display: 'standalone', theme_color: '#424242', background_color: '#ffffff',
         icons: [
           { src: '/opulit-icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
           { src: '/opulit-icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },

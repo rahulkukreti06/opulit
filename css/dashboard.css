@@ -5126,6 +5126,8 @@
     bottom: 0;
     width: min(78vw, 300px);
     box-sizing: border-box;
+    overflow-y: auto;
+    overscroll-behavior: contain;
     background: #fff;
     box-shadow: -12px 0 32px rgba(20, 20, 20, .16);
     padding: 18px 14px;
