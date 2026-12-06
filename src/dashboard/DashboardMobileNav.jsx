@@ -29,7 +29,7 @@ export default function DashboardMobileNav() {
     { path: '/dashboard/inventory', label: 'Inventory', icon: Package },
     { path: '/dashboard/customers', label: 'Customers', icon: Users },
     { path: '/dashboard/billing', label: 'Billing', icon: FileText },
-    { label: 'Staff', icon: UserRound, comingSoon: true },
+    { label: 'Staff', icon: UserRound, path: '/dashboard/staff' },
     { label: 'Memberships', icon: CreditCard, comingSoon: true },
     { label: 'Reports', icon: BarChart3, path: '/dashboard/reports' },
     { path: '/dashboard/settings', label: 'Settings', icon: Settings },

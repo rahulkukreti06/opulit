@@ -705,7 +705,7 @@ function InvoiceModal({ business, onClose }) {
   const selectedCustomer = customers.find((customer) => customer.id === customerId)
   const saleQuantity = Number(quantity) || 0
   const subtotal = (Number(selectedProduct?.selling_price) || 0) * saleQuantity
-  const discountAmount = Math.min(subtotal, Math.max(0, Number(discount) || 0))
+  const discountAmount = Math.round(subtotal * Math.min(100, Math.max(0, Number(discount) || 0))) / 100
   const total = subtotal - discountAmount
 
   async function addCustomer() {
@@ -907,7 +907,7 @@ function InvoiceModal({ business, onClose }) {
             </InvoiceFormSection>
             <InvoiceFormSection number="3" title="Add Products">
               <label className="invoice-wide-field"><span>Product</span><select required value={productId} onChange={(event) => setProductId(event.target.value)}><option value="">Search products by name or SKU...</option>{products.map((product) => <option value={product.id} key={product.id}>{product.name} ({product.quantity} in stock)</option>)}</select></label>
-              {selectedProduct && <div className="invoice-product-row"><span className="invoice-product-thumb">{selectedProduct.image_url ? <img src={selectedProduct.image_url} alt="" /> : <Package size={14} />}</span><strong>{selectedProduct.name}<small>SKU: {selectedProduct.sku || 'Not set'}</small></strong><span>{formatCurrency(selectedProduct.selling_price)}</span><input aria-label="Product quantity" min="1" max={selectedProduct.quantity} type="number" value={quantity} onChange={(event) => setQuantity(event.target.value)} /><label className="invoice-discount"><input aria-label="Discount" min="0" max={subtotal} type="number" value={discount} onChange={(event) => setDiscount(event.target.value)} />%</label><strong>{formatCurrency(total)}</strong></div>}
+              {selectedProduct && <div className="invoice-product-row"><span className="invoice-product-thumb">{selectedProduct.image_url ? <img src={selectedProduct.image_url} alt="" /> : <Package size={14} />}</span><strong className="invoice-product-name">{selectedProduct.name}<small>SKU: {selectedProduct.sku || 'Not set'}</small></strong><span className="invoice-product-price">{formatCurrency(selectedProduct.selling_price)}</span><label className="invoice-product-quantity"><span>Quantity</span><input aria-label="Product quantity" min="1" max={selectedProduct.quantity} type="number" value={quantity} onChange={(event) => setQuantity(event.target.value)} /></label><label className="invoice-discount"><span>Discount</span><input aria-label="Discount percentage" min="0" max="100" type="number" value={discount} onChange={(event) => setDiscount(event.target.value)} />%</label><strong className="invoice-product-total">{formatCurrency(total)}</strong></div>}
               {selectedProduct && <p className="invoice-add-product">+ Add Product</p>}
             </InvoiceFormSection>
             <InvoiceFormSection number="4" title="Additional Options">

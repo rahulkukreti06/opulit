@@ -11,7 +11,7 @@ const navigationItems = [
   { label: 'Inventory', icon: Package, path: '/dashboard/inventory' },
   { label: 'Customers', icon: Users, path: '/dashboard/customers' },
   { label: 'Billing', icon: FileText, path: '/dashboard/billing' },
-  { label: 'Staff', icon: UserRound, comingSoon: true },
+  { label: 'Staff', icon: UserRound, path: '/dashboard/staff' },
   { label: 'Memberships', icon: CreditCard, comingSoon: true },
   { label: 'Reports', icon: BarChart3, path: '/dashboard/reports' },
   { label: 'Settings', icon: Settings, path: '/dashboard/settings' },
@@ -53,13 +53,13 @@ export default function DashboardSidebar() {
       </button>)}
     </nav>
     {!isInstalled && <section className="dashboard-install-card" aria-label="Install Opulit">
-      <span className="dashboard-install-icon"><Download size={16} strokeWidth={2} /></span>
-      <div>
+      <span className="dashboard-install-icon"><Download size={18} strokeWidth={2} aria-hidden="true" /></span>
+      <div className="dashboard-install-copy">
         <strong>Get the Opulit App</strong>
         <p>Access your business directly from your device.</p>
-        <button type="button" onClick={install}>Install Opulit</button>
-        {installHelp && <small role="status">{installHelp}</small>}
       </div>
+      <button type="button" onClick={install}>Install Opulit</button>
+      {installHelp && <small role="status">{installHelp}</small>}
     </section>}
     <button className="dashboard-business-switcher" type="button" aria-label={`Current business: ${businessName}`}>
       <span className="dashboard-business-icon"><Store size={16} strokeWidth={1.8} /></span>

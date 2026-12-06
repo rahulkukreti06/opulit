@@ -57,10 +57,10 @@ export default async function handler(req, res) {
     }
 
     // Get all features with access status
-    const features = await getBusinessFeatures(admin, businessId, user.id)
-
-    // Get limits
-    const limits = await getBusinessLimits(admin, businessId, user.id)
+    const [features, limits] = await Promise.all([
+      getBusinessFeatures(admin, businessId, user.id),
+      getBusinessLimits(admin, businessId, user.id),
+    ])
 
     return json(res, 200, {
       business_id: businessId,

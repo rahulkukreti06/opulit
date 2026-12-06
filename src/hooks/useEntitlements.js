@@ -4,6 +4,10 @@ import { supabase } from '../lib/supabase'
 
 const CACHE_DURATION = 60_000
 const ERROR_CACHE_DURATION = 5_000
+// A freshly issued JWT can briefly be rejected by another service whose clock
+// is a fraction of a second behind the auth service. Keep this short so a real
+// expired session still recovers quickly, without showing an error on startup.
+const AUTH_RETRY_DELAY = 1_250
 const entitlementCache = new Map()
 const entitlementRequests = new Map()
 const entitlementListeners = new Map()
@@ -40,6 +44,10 @@ function saveEntitlements(key, entry) {
   entitlementListeners.get(key)?.forEach((listener) => listener())
 }
 
+function waitForAuthClockToCatchUp() {
+  return new Promise((resolve) => window.setTimeout(resolve, AUTH_RETRY_DELAY))
+}
+
 function fetchEntitlements(key, businessId, userId, accessToken) {
   const existingRequest = entitlementRequests.get(key)
   if (existingRequest) return existingRequest
@@ -55,15 +63,21 @@ function fetchEntitlements(key, businessId, userId, accessToken) {
     let token = attemptedAccessToken
     let response = await requestEntitlements(token)
 
-    // On a cold page load Supabase can restore an expired token just before its
-    // background refresh finishes. Refresh once and retry instead of exposing a
-    // transient "could not verify" error to the user.
+    // On a cold page load, a JWT can be restored just before a background
+    // refresh finishes. It can also be rejected momentarily as "issued at
+    // future" when the auth and API servers are slightly out of sync. Retry
+    // the current token after a short delay before issuing a new one.
     if (response.status === 401) {
-      const { data, error } = await supabase.auth.refreshSession()
-      if (!error && data.session?.access_token) {
-        token = data.session.access_token
-        attemptedAccessToken = token
-        response = await requestEntitlements(token)
+      await waitForAuthClockToCatchUp()
+      response = await requestEntitlements(token)
+
+      if (response.status === 401) {
+        const { data, error } = await supabase.auth.refreshSession()
+        if (!error && data.session?.access_token) {
+          token = data.session.access_token
+          attemptedAccessToken = token
+          response = await requestEntitlements(token)
+        }
       }
     }
 

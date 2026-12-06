@@ -3,6 +3,7 @@ import { supabase } from '../lib/supabase'
 
 const CACHE_DURATION = 60_000
 const ERROR_CACHE_DURATION = 5_000
+const AUTH_RETRY_DELAY = 1_250
 const cache = new Map()
 const requests = new Map()
 const listeners = new Map()
@@ -40,7 +41,11 @@ function isFresh(lookup) {
 }
 
 function isExpiredTokenError(error) {
-  return error?.status === 401 || /(?:jwt|token).*(?:expired|invalid)|(?:expired|invalid).*?(?:jwt|token)/i.test(error?.message || '')
+  return error?.status === 401 || /(?:jwt|token).*(?:expired|invalid|issued.*future)|(?:expired|invalid|issued.*future).*?(?:jwt|token)/i.test(error?.message || '')
+}
+
+function waitForAuthClockToCatchUp() {
+  return new Promise((resolve) => window.setTimeout(resolve, AUTH_RETRY_DELAY))
 }
 
 function loadBusinessLookup(userId) {
@@ -63,14 +68,23 @@ function loadBusinessLookup(userId) {
       .limit(1),
   ])
 
-  const request = queryBusinessAndRole()
+  const retryAuthenticatedQuery = async () => {
+    let results = await queryBusinessAndRole()
+    if (!results.some((result) => isExpiredTokenError(result.error))) return results
+
+    // A newly issued access token may be ahead of the database/API clock for
+    // a moment. Retrying it first prevents a needless error screen on load.
+    await waitForAuthClockToCatchUp()
+    results = await queryBusinessAndRole()
+    if (!results.some((result) => isExpiredTokenError(result.error))) return results
+
+    const { error } = await supabase.auth.refreshSession()
+    if (error) throw error
+    return queryBusinessAndRole()
+  }
+
+  const request = retryAuthenticatedQuery()
     .then(([businessResult, roleResult]) => {
-      if (isExpiredTokenError(businessResult.error) || isExpiredTokenError(roleResult.error)) {
-        return supabase.auth.refreshSession().then(({ error }) => {
-          if (error) throw error
-          return queryBusinessAndRole()
-        })
-      }
       return [businessResult, roleResult]
     })
     .then(([businessResult, roleResult]) => {
