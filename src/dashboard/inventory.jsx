@@ -73,11 +73,14 @@ function getPaginationItems(totalPages, currentPage) {
   return [1, "ellipsis", currentPage, "ellipsis-end", totalPages];
 }
 
+const inventoryPageCache = new Map();
+
 export default function Inventory() {
   const { user } = useAuth();
-  const [products, setProducts] = useState([]);
-  const [stockHistory, setStockHistory] = useState([]);
-  const [businessId, setBusinessId] = useState(null);
+  const cached = inventoryPageCache.get(user.id);
+  const [products, setProducts] = useState(() => cached?.products ?? []);
+  const [stockHistory, setStockHistory] = useState(() => cached?.stockHistory ?? []);
+  const [businessId, setBusinessId] = useState(() => cached?.businessId ?? null);
   const [search, setSearch] = useState(() => new URLSearchParams(window.location.search).get("search") || "");
   const searchLocation = useLocation();
   useEffect(() => { setSearch(new URLSearchParams(searchLocation.search).get("search") || ""); }, [searchLocation.search]);
@@ -94,11 +97,15 @@ export default function Inventory() {
   const [actionMenuPosition, setActionMenuPosition] = useState(null);
   const [editingProduct, setEditingProduct] = useState(null);
   const [form, setForm] = useState(initialForm);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(() => !cached);
   const [saving, setSaving] = useState(false);
   const [imageUploading, setImageUploading] = useState(false);
   const [error, setError] = useState("");
   const [toast, setToast] = useState("");
+
+  useEffect(() => {
+    if (businessId && !loading && !error) inventoryPageCache.set(user.id, { products, stockHistory, businessId });
+  }, [user.id, products, stockHistory, businessId, loading, error]);
 
   useEffect(() => {
     let active = true;

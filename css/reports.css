@@ -208,6 +208,7 @@
 .reports-chart-tooltip span { display: inline-flex; align-items: center; gap: 7px; color: #59615c; }
 .reports-chart-tooltip i { width: 8px; height: 8px; border-radius: 50%; }
 .reports-chart-tooltip b { font-size: 12px; white-space: nowrap; }
+.employees-report > .reports-grid + .reports-panel { margin-top: 20px; }
 @media (max-width: 700px) {
   .reports-metric { height: auto; min-height: 112px; padding: 12px; overflow: visible; }
   .reports-metric .reports-metric-label { min-height: 32px; margin: 0; gap: 8px; font-size: 11px; line-height: 1.25; }

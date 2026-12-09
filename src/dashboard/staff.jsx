@@ -15,11 +15,14 @@ const date = (value) => value ? new Date(`${value}T00:00:00`).toLocaleDateString
 const initials = (name) => (name || '?').split(' ').filter(Boolean).slice(0, 2).map((part) => part[0]).join('').toUpperCase()
 const localDate = () => { const now = new Date(); return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}` }
 
+const staffPageCache = new Map()
+
 export default function Staff() {
   const { user } = useAuth()
-  const [business, setBusiness] = useState(null)
-  const [staff, setStaff] = useState([])
-  const [loading, setLoading] = useState(true)
+  const cached = staffPageCache.get(user.id)
+  const [business, setBusiness] = useState(() => cached?.business ?? null)
+  const [staff, setStaff] = useState(() => cached?.staff ?? [])
+  const [loading, setLoading] = useState(() => !cached)
   const [error, setError] = useState('')
   const [search, setSearch] = useState('')
   const [role, setRole] = useState('All roles')
@@ -32,10 +35,14 @@ export default function Staff() {
   const [saving, setSaving] = useState(false)
   const [menuId, setMenuId] = useState(null)
   const [menuPosition, setMenuPosition] = useState(null)
-  const [payments, setPayments] = useState([])
+  const [payments, setPayments] = useState(() => cached?.payments ?? [])
   const [paymentsError, setPaymentsError] = useState('')
-  const [paymentsLoading, setPaymentsLoading] = useState(true)
+  const [paymentsLoading, setPaymentsLoading] = useState(() => !cached)
   const [payrollMonth, setPayrollMonth] = useState(() => localDate().slice(0, 7))
+
+  useEffect(() => {
+    if (business && !loading && !paymentsLoading && !error && !paymentsError) staffPageCache.set(user.id, { business, staff, payments })
+  }, [user.id, business, staff, payments, loading, paymentsLoading, error, paymentsError])
 
   useEffect(() => {
     if (!menuId) return

@@ -58,9 +58,12 @@ function BillingSparkline({ data, dataKey, accent }) {
 
 
 
+const billingPageCache = new Map()
+
 export default function Billing() {
 
   const { user } = useAuth()
+  const cached = billingPageCache.get(user.id)
 
   const location = useLocation()
 
@@ -72,11 +75,11 @@ export default function Billing() {
   // form can start with that customer already selected.
   const preselectedCustomerId = location.state?.customerId || ''
 
-  const [business, setBusiness] = useState(null)
+  const [business, setBusiness] = useState(() => cached?.business ?? null)
 
-  const [orders, setOrders] = useState([])
+  const [orders, setOrders] = useState(() => cached?.orders ?? [])
 
-  const [orderItems, setOrderItems] = useState([])
+  const [orderItems, setOrderItems] = useState(() => cached?.orderItems ?? [])
 
   const [selectedInvoice, setSelectedInvoice] = useState(null)
   const [paymentInvoice, setPaymentInvoice] = useState(null)
@@ -87,9 +90,13 @@ export default function Billing() {
 
   const [currentPage, setCurrentPage] = useState(1)
 
-  const [loading, setLoading] = useState(true)
+  const [loading, setLoading] = useState(() => !cached)
 
   const [error, setError] = useState('')
+
+  useEffect(() => {
+    if (business && !loading && !error) billingPageCache.set(user.id, { business, orders, orderItems })
+  }, [user.id, business, orders, orderItems, loading, error])
 
   const [query, setQuery] = useState(() => new URLSearchParams(window.location.search).get('search') || '')
   useEffect(() => { setQuery(new URLSearchParams(location.search).get('search') || '') }, [location.search])

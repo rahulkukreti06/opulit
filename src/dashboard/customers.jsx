@@ -171,17 +171,20 @@ function StatCard({ icon: Icon, tone, label, value, trend, trendTone = 'up', poi
 
 
 
+const customerPageCache = new Map()
+
 export default function Customers() {
 
   const { user } = useAuth()
 
-  const [business, setBusiness] = useState(null)
+  const cached = customerPageCache.get(user.id)
+  const [business, setBusiness] = useState(() => cached?.business ?? null)
 
-  const [rows, setRows] = useState([])
+  const [rows, setRows] = useState(() => cached?.rows ?? [])
 
-  const [orders, setOrders] = useState([])
+  const [orders, setOrders] = useState(() => cached?.orders ?? [])
 
-  const [memberships, setMemberships] = useState([])
+  const [memberships, setMemberships] = useState(() => cached?.memberships ?? [])
 
   const [selectedId, setSelectedId] = useState(null)
   const [mobileDetailOpen, setMobileDetailOpen] = useState(false)
@@ -215,7 +218,7 @@ export default function Customers() {
 
   const [editingCustomer, setEditingCustomer] = useState(null)
 
-  const [loading, setLoading] = useState(true)
+  const [loading, setLoading] = useState(() => !cached)
 
   const [saving, setSaving] = useState(false)
 
@@ -231,7 +234,11 @@ export default function Customers() {
 
   const [showPurchaseHistory, setShowPurchaseHistory] = useState(false)
 
-  const [orderItems, setOrderItems] = useState([])
+  const [orderItems, setOrderItems] = useState(() => cached?.orderItems ?? [])
+
+  useEffect(() => {
+    if (business && !loading && !error) customerPageCache.set(user.id, { business, rows, orders, memberships, orderItems })
+  }, [user.id, business, loading, error, rows, orders, memberships, orderItems])
 
 
 

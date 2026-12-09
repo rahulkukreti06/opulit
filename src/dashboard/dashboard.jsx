@@ -49,12 +49,15 @@ function StatCardChart({ data, accent }) {
   </div>
 }
 
+const dashboardPageCache = new Map()
+
 export default function Dashboard() {
   const { user, signOut } = useAuth()
+  const cached = dashboardPageCache.get(user.id)
   const navigate = useNavigate()
   const location = useLocation()
-  const [businesses, setBusinesses] = useState([])
-  const [loading, setLoading] = useState(true)
+  const [businesses, setBusinesses] = useState(() => cached?.businesses ?? [])
+  const [loading, setLoading] = useState(() => !cached)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const [stepIndex, setStepIndex] = useState(0)
@@ -71,14 +74,18 @@ export default function Dashboard() {
     }
   }, [location.state, navigate])
   const [selectedInvoice, setSelectedInvoice] = useState(null)
-  const [orders, setOrders] = useState([])
-  const [orderItems, setOrderItems] = useState([])
+  const [orders, setOrders] = useState(() => cached?.orders ?? [])
+  const [orderItems, setOrderItems] = useState(() => cached?.orderItems ?? [])
   const [mobileSearchOpen, setMobileSearchOpen] = useState(false)
   const [searchQuery, setSearchQuery] = useState('')
-  const [searchData, setSearchData] = useState({ customers: [], products: [] })
+  const [searchData, setSearchData] = useState(() => cached?.searchData ?? { customers: [], products: [] })
   const [comingSoonFeature, setComingSoonFeature] = useState(null)
   const [revenueRange, setRevenueRange] = useState('30d')
-  const [analytics, setAnalytics] = useState(null)
+  const [analytics, setAnalytics] = useState(() => cached?.analytics ?? null)
+
+  useEffect(() => {
+    if (businesses.length && !loading && !error && analytics) dashboardPageCache.set(user.id, { businesses, orders, orderItems, searchData, analytics })
+  }, [user.id, businesses, loading, error, orders, orderItems, searchData, analytics])
 
   useEffect(() => {
     let active = true
