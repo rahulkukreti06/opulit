@@ -13,6 +13,7 @@ import DashboardFooter from './DashboardFooter'
 import FeatureComingSoonModal from './FeatureComingSoonModal'
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { jsPDF } from 'jspdf'
+import { InvoiceModal as BillingInvoiceModal } from './billing'
 import '../../css/dashboard.css'
 
 const onboardingSteps = [
@@ -93,7 +94,10 @@ export default function Dashboard() {
   useEffect(() => {
     if (!showActivityModal) return undefined
     const closeOnEscape = (event) => {
-      if (event.key === 'Escape') setShowActivityModal(false)
+      if (event.key === 'Escape') {
+        if (selectedInvoice) setSelectedInvoice(null)
+        else setShowActivityModal(false)
+      }
     }
     const previousOverflow = document.body.style.overflow
     document.body.style.overflow = 'hidden'
@@ -102,7 +106,7 @@ export default function Dashboard() {
       document.body.style.overflow = previousOverflow
       document.removeEventListener('keydown', closeOnEscape)
     }
-  }, [showActivityModal])
+  }, [showActivityModal, selectedInvoice])
 
   useEffect(() => {
     if (!businesses[0]) return undefined
@@ -591,9 +595,8 @@ export default function Dashboard() {
         </div>
         <DashboardFooter />
       </section>
-      {showInvoiceModal && <InvoiceModal business={businesses[0]} onClose={() => setShowInvoiceModal(false)} />}
+      {showInvoiceModal && <BillingInvoiceModal business={businesses[0]} onClose={() => setShowInvoiceModal(false)} />}
       {comingSoonFeature && <FeatureComingSoonModal feature={comingSoonFeature} onClose={() => setComingSoonFeature(null)} />}
-      {selectedInvoice && <StoredInvoiceModal invoice={selectedInvoice} items={orderItems.filter((item) => item.order_id === selectedInvoice.id)} onClose={() => setSelectedInvoice(null)} onDownload={() => downloadStoredInvoice(selectedInvoice)} onPrint={() => printStoredInvoice(selectedInvoice)} business={businesses[0]} />}
       {showActivityModal && <div className="dashboard-activity-backdrop" role="presentation" onMouseDown={(event) => {
         if (event.target === event.currentTarget) setShowActivityModal(false)
       }}>
@@ -612,6 +615,7 @@ export default function Dashboard() {
           </div>
         </section>
       </div>}
+      {selectedInvoice && <StoredInvoiceModal invoice={selectedInvoice} items={orderItems.filter((item) => item.order_id === selectedInvoice.id)} onClose={() => setSelectedInvoice(null)} onDownload={() => downloadStoredInvoice(selectedInvoice)} onPrint={() => printStoredInvoice(selectedInvoice)} business={businesses[0]} />}
     </div>}
   </main>
 }
@@ -648,7 +652,10 @@ function DashboardSkeleton() {
   </div>
 }
 
-function InvoiceModal({ business, onClose }) {
+// Retained for backwards compatibility with any direct dashboard-modal imports.
+// The dashboard itself renders BillingInvoiceModal above so both entry points
+// share the current billing workflow.
+export function LegacyDashboardInvoiceModal({ business, onClose }) {
   const [products, setProducts] = useState([])
   const [customers, setCustomers] = useState([])
   const [productId, setProductId] = useState('')

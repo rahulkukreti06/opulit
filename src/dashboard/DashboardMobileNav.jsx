@@ -74,7 +74,7 @@ export default function DashboardMobileNav() {
             <button
               key={item.path}
               type="button"
-              className={`dashboard-mobile-nav-item ${isActive(item.path) ? 'is-active' : ''}`}
+              className={`dashboard-mobile-nav-item ${(item.label === 'More' ? moreOpen || ['/dashboard/staff', '/dashboard/reports', '/dashboard/settings', '/dashboard/memberships'].some(isActive) : isActive(item.path)) ? 'is-active' : ''}`}
               onClick={() => item.label === 'More' ? handleMoreClick() : handleNavigate(item.path)}
               aria-label={item.label}
               aria-current={item.label !== 'More' && isActive(item.path) ? 'page' : undefined}

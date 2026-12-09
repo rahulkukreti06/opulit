@@ -3,6 +3,7 @@ import { BarChart3, IndianRupee, Repeat2, ShoppingCart, UserPlus, Users } from '
 import { Link } from 'react-router-dom'
 import { Area, AreaChart, CartesianGrid, Cell, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { supabase } from '../lib/supabase'
+import ReportsSkeleton from './ReportsSkeleton'
 
 const colors = ['#006b3e', '#25b966', '#8edbaa', '#d9e9df']
 const money = value => `₹${Number(value).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`
@@ -53,7 +54,7 @@ export default function CustomersReport({ businessId, billingAccess, range, pres
     const timeline = Array.from({ length: days }, (_, index) => { const date = addDays(start, index), next = addDays(date, 1); return { date: dayKey(date), value: next > addDays(new Date(), 1) ? null : customers.filter(customer => new Date(customer.created_at) < next).length } })
     return { customers, newCustomers, orders, buyers, repeat, revenue, types, top, timeline }
   }, [state.customers, state.orders, range])
-  if (state.loading) return <div className="reports-metrics" role="status" aria-label="Loading customer report">{[0, 1, 2, 3].map(i => <div className="reports-metric reports-skeleton" key={i}><i/><b/><span/></div>)}</div>
+  if (state.loading) return <ReportsSkeleton label="Loading customer report" />
   if (state.error) return <p role="alert" className="reports-error">Could not load customer report: {state.error}</p>
   if (!state.customers.length) return <div className="reports-empty"><Users size={24}/><p>Customer reports will appear once customers are added.</p></div>
   const cards = [[Users, 'Total Customers', report.customers.length, 'At period end'], [UserPlus, 'New Customers', report.newCustomers.length, 'Added in period'], [Repeat2, 'Repeat Customers', billingAccess ? report.repeat : '—', '2+ purchases in period'], [IndianRupee, 'Avg. Customer Value', billingAccess && report.buyers.length ? money(report.revenue / report.buyers.length) : '—', 'Revenue per buyer']]

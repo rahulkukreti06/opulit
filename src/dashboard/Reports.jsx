@@ -3,6 +3,7 @@ import { BarChart3, CalendarDays, Check, ChevronDown, CreditCard, IndianRupee, L
 import { useRef } from 'react'
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, Cell, Legend, Line, LineChart, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { supabase } from '../lib/supabase'
+import ReportsSkeleton from './ReportsSkeleton'
 import { useAuth } from '../context/useAuth'
 import { useBusinessLookup } from '../hooks/useBusinessLookup'
 import { useEntitlements } from '../hooks/useEntitlements'
@@ -67,7 +68,7 @@ function makeReport(orders, range) {
   return { current, previous, revenue, priorRevenue, cost, priorCost, profit, priorProfit, margin: profit != null && revenue ? profit / revenue * 100 : null, priorMargin: priorProfit != null && priorRevenue ? priorProfit / priorRevenue * 100 : null, products: [...products.values()], categories: [...categories].map(([name, value]) => ({ name, value })).sort((a, b) => b.value - a.value), timeline, buckets }
 }
 
-function Skeleton() { return <div role="status" aria-label="Loading reports"><div className="reports-metrics">{[1, 2, 3, 4].map(i => <div className="reports-metric reports-skeleton" key={i}><i/><b/><span/></div>)}</div><div className="reports-grid">{[1, 2].map(i => <div className="reports-panel reports-skeleton reports-skeleton-panel" key={i}><i/><b/></div>)}</div></div> }
+function Skeleton() { return <ReportsSkeleton /> }
 function Empty({ children }) { return <div className="reports-empty"><BarChart3 size={24}/><p>{children}</p></div> }
 function Spark({ data, field, color }) { return <div className="reports-spark" aria-hidden="true"><ResponsiveContainer width="100%" height="100%"><LineChart data={data}><Line dataKey={field} type="monotone" stroke={color} strokeWidth={2} dot={false} connectNulls={false}/></LineChart></ResponsiveContainer></div> }
 function RevenueTooltip({ active, payload, label }) {

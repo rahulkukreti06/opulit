@@ -1,18 +1,14 @@
 import { useEffect, useState } from 'react'
-import { BriefcaseBusiness, CreditCard, Store } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Crown, Download, MonitorSmartphone, Settings as SettingsIcon, Smartphone, Store, Zap } from 'lucide-react'
 import { Link as RouterLink } from 'react-router-dom'
 import { useAuth } from '../context/useAuth'
 import { supabase } from '../lib/supabase'
 import { invalidateBusinessEntitlements } from '../hooks/useEntitlements'
+import { usePwa } from '../pwa/PwaProvider'
 import DashboardSidebar from './DashboardSidebar'
 import DashboardHeader from './DashboardHeader'
 import DashboardFooter from './DashboardFooter'
 import '../../css/dashboard.css'
-
-const sections = [
-  { label: 'Business Profile', description: 'Basic information about your business', icon: BriefcaseBusiness },
-  { label: 'Plan & Billing', description: 'Manage your subscription', icon: CreditCard },
-]
 
 function formatDate(value) {
   if (!value) return ''
@@ -25,9 +21,10 @@ function formatDate(value) {
 
 export default function Settings() {
   const { user, session } = useAuth()
+  const { install, installHelp, isInstalled } = usePwa()
   const [form, setForm] = useState({ name: '', business_type: '', business_size: '', role: '' })
   const [businessId, setBusinessId] = useState('')
-  const [selectedSection, setSelectedSection] = useState('Business Profile')
+  const [selectedSection, setSelectedSection] = useState('')
   const [subscription, setSubscription] = useState(null)
   const [loading, setLoading] = useState(true)
   const [subscriptionLoading, setSubscriptionLoading] = useState(true)
@@ -150,26 +147,24 @@ export default function Settings() {
       <section className="dashboard-main">
         <DashboardHeader />
         <div className="dashboard-content dashboard-content-hero">
-          <div className="settings-page-heading">
-            <h1>Settings</h1>
-            <p>Manage your business settings and preferences.</p>
+          <div className="settings-page-heading settings-home-heading">
+            <span className="settings-heading-icon"><SettingsIcon size={27} /></span><div><h1>Settings</h1>
+            <p>Manage your business, subscription, and app access in one place.</p></div>
           </div>
-          <div className="settings-layout">
-            <aside className="settings-menu" aria-label="Settings sections">
-              {sections.map(({ label, description, icon: Icon }) => {
-                return <button
-                  type="button"
-                  className={`settings-menu-item ${selectedSection === label ? 'is-active' : ''}`}
-                  key={label}
-                  aria-current={selectedSection === label ? 'page' : undefined}
-                  onClick={() => setSelectedSection(label)}
-                >
-                  <Icon size={16} strokeWidth={1.8} />
-                  <span><strong>{label}</strong><small>{description}</small></span>
-                </button>
-              })}
-            </aside>
-            {loading ? <p>Loading settings...</p> : selectedSection === 'Plan & Billing' ? <section className="settings-panel">
+          {!selectedSection ? <div className="settings-home-grid">
+            <section className="settings-home-card settings-business-card"><span className="settings-home-icon business"><Store size={30} /></span><div className="settings-home-copy"><h2>Business Profile</h2><p>Basic information about your business.</p><button type="button" className="settings-home-button" onClick={() => setSelectedSection('Business Profile')}>Manage Profile <ArrowRight size={17} /></button></div><img className="settings-card-art settings-art-store" src="/settings-store-illustration.png" alt="" aria-hidden="true" /></section>
+            <section className="settings-home-card settings-billing-card"><span className="settings-home-icon billing"><Crown size={30} /></span><div className="settings-home-copy"><h2>Plan &amp; Billing</h2><p>Manage your subscription and plan details.</p><button type="button" className="settings-home-button" onClick={() => setSelectedSection('Plan & Billing')}>Manage Billing <ArrowRight size={17} /></button></div><img className="settings-card-art settings-art-plan" src="/settings-plan-illustration.png" alt="" aria-hidden="true" /></section>
+            <section className="settings-home-card settings-app-card"><span className="settings-home-icon app"><Smartphone size={30} /></span><div className="settings-home-copy"><h2>Install App</h2><p>Access Opulit from your device for a faster, app-like experience.</p>{isInstalled ? <span className="settings-installed">Opulit is installed</span> : <button type="button" className="settings-home-button dark" onClick={install}>Install App <Download size={17} /></button>}{installHelp && <p className="settings-install-help" role="status">{installHelp}</p>}</div><div className="settings-app-benefits"><span><Zap size={18} /> Faster access</span><span><MonitorSmartphone size={18} /> App-like experience</span></div><img className="settings-card-art settings-art-phone" src="/settings-phone-illustration.png" alt="" aria-hidden="true" /></section>
+          </div> : <div className="settings-detail-layout"><button type="button" className="settings-back-button" onClick={() => { setSelectedSection(''); setMessage(''); setConfirmCancellation(false) }}><ArrowLeft size={16} /> Back to Settings</button>
+            {selectedSection === 'Install App' ? <section className="settings-panel">
+              <div className="settings-panel-header"><div><h2>Get the Opulit App</h2><p>Access your business directly from your device.</p></div></div>
+              <div className="settings-install">
+                <span className="dashboard-install-icon"><Download size={18} strokeWidth={2} aria-hidden="true" /></span>
+                <div><strong>{isInstalled ? 'Opulit is installed' : 'Install Opulit'}</strong><p>{isInstalled ? 'You can open Opulit from your device’s apps.' : 'Add Opulit to your device for quick access.'}</p></div>
+                {!isInstalled && <button type="button" className="management-primary-button" onClick={install}>Install Opulit</button>}
+              </div>
+              {installHelp && <p className="settings-plan-message" role="status">{installHelp}</p>}
+            </section> : loading ? <p>Loading settings...</p> : selectedSection === 'Plan & Billing' ? <section className="settings-panel">
               <div className="settings-panel-header">
                 <div>
                   <h2>Plan &amp; Billing</h2>
@@ -244,7 +239,7 @@ export default function Settings() {
               {message && <p className="auth-success" role="status">{message}</p>}
               {error && <p className="auth-error" role="alert">{error}</p>}
             </form>}
-          </div>
+          </div>}
         </div>
         <DashboardFooter />
       </section>

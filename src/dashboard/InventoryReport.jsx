@@ -3,6 +3,7 @@ import { AlertTriangle, Boxes, Layers, Package, PackageX } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { Area, AreaChart, CartesianGrid, Cell, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { supabase } from '../lib/supabase'
+import ReportsSkeleton from './ReportsSkeleton'
 
 const colors = ['#006b3e', '#08a655', '#45c87a', '#79d99b', '#b3e9c4', '#538d6d']
 const money = value => `₹${Number(value).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`
@@ -68,7 +69,7 @@ export default function InventoryReport({ businessId, range, preset, selectPrese
     })
     return { categories, totalValue: categories.reduce((sum, row) => sum + row.value, 0), low: categories.reduce((sum, row) => sum + row.low, 0), out: categories.reduce((sum, row) => sum + row.out, 0), timeline }
   }, [state.products, state.history, range])
-  if (state.loading) return <div className="reports-metrics" role="status" aria-label="Loading inventory report">{[0, 1, 2, 3].map(i => <div className="reports-metric reports-skeleton" key={i}><i/><b/><span/></div>)}</div>
+  if (state.loading) return <ReportsSkeleton label="Loading inventory report" />
   if (state.error) return <p className="reports-error" role="alert">Could not load inventory report: {state.error}</p>
   if (!state.products.length) return <div className="reports-empty"><Package size={24}/><p>Inventory reports will appear once products are added.</p></div>
   const cards = [[Package, 'Total Products', state.products.length, 'In inventory'], [Layers, 'Stock Value', money(report.totalValue), 'At cost price'], [AlertTriangle, 'Low Stock', report.low, 'At or below threshold'], [PackageX, 'Out of Stock', report.out, 'No units available']]
