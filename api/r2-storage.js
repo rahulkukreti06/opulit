@@ -55,7 +55,12 @@ export default async function handler(req, res) {
     const url = publicUrl ? `${publicUrl.replace(/\/$/, '')}/${key}` : `https://${bucket}.${accountId}.r2.cloudflarestorage.com/${key}`
     return json(res, 200, { url })
   } catch (error) {
-    console.error('r2-storage failed', { code: error?.code })
+    console.error('r2-storage failed', {
+      name: error?.name,
+      code: error?.code,
+      message: error?.message,
+      status: error?.$metadata?.httpStatusCode,
+    })
     return json(res, 500, { error: 'Could not process storage request' })
   }
 }

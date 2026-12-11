@@ -30,7 +30,7 @@ export default function DashboardMobileNav() {
     { path: '/dashboard/customers', label: 'Customers', icon: Users },
     { path: '/dashboard/billing', label: 'Billing', icon: FileText },
     { label: 'Staff', icon: UserRound, path: '/dashboard/staff' },
-    { label: 'Memberships', icon: CreditCard, comingSoon: true },
+    { label: 'Memberships', icon: CreditCard, path: '/dashboard/memberships' },
     { label: 'Reports', icon: BarChart3, path: '/dashboard/reports' },
     { path: '/dashboard/settings', label: 'Settings', icon: Settings },
     ...(!isInstalled ? [{ label: 'Install Opulit', icon: Download, action: 'install' }] : []),
