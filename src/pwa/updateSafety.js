@@ -8,9 +8,9 @@ function emit() {
 }
 
 export const updateSafety = {
-  begin(label = 'operation') { activeOperations.add(label); emit(); return () => this.end(label) },
-  end(label = 'operation') { activeOperations.delete(label); emit() },
-  setDirty(id, dirty) { if (dirty) dirtyForms.add(id); else dirtyForms.delete(id); emit() },
+  begin(label = 'operation') { if (!activeOperations.has(label)) { activeOperations.add(label); emit() }; return () => this.end(label) },
+  end(label = 'operation') { if (activeOperations.delete(label)) emit() },
+  setDirty(id, dirty) { const changed = dirty ? !dirtyForms.has(id) : dirtyForms.has(id); if (dirty) dirtyForms.add(id); else dirtyForms.delete(id); if (changed) emit() },
   isSafe() { return activeOperations.size === 0 && dirtyForms.size === 0 },
   subscribe(listener) { listeners.add(listener); listener({ busy: activeOperations.size > 0, dirty: dirtyForms.size > 0 }); return () => listeners.delete(listener) },
 }
@@ -23,7 +23,7 @@ if (typeof window !== 'undefined') window.opulitUpdateSafety = updateSafety
 // exact begin/end pair when adding new flows.
 if (typeof window !== 'undefined') {
   let formNumber = 0
-  const formIds = new WeakMap()
+  const formIds = new Map()
   const formId = (form) => {
     if (!formIds.has(form)) formIds.set(form, `form-${++formNumber}`)
     return formIds.get(form)
@@ -42,7 +42,9 @@ if (typeof window !== 'undefined') {
     window.setTimeout(() => updateSafety.end(label), 30000)
   }, true)
   const observer = new MutationObserver(() => {
-    document.querySelectorAll('form').forEach((form) => formId(form))
+    for (const [form, id] of formIds) {
+      if (!form.isConnected) { formIds.delete(form); updateSafety.setDirty(id, false) }
+    }
     // Razorpay checkout is rendered in an iframe; never activate an update over it.
     const checkoutOpen = Boolean(document.querySelector('iframe[src*="razorpay"], .razorpay-container'))
     if (checkoutOpen) updateSafety.begin('razorpay-checkout')

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { ArrowLeft, ArrowRight, Crown, Download, MonitorSmartphone, Settings as SettingsIcon, Smartphone, Store, Zap } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Crown, Download, MonitorSmartphone, Moon, Settings as SettingsIcon, Smartphone, Store, Sun, Zap } from 'lucide-react'
 import { Link as RouterLink } from 'react-router-dom'
 import { useAuth } from '../context/useAuth'
 import { supabase } from '../lib/supabase'
@@ -34,6 +34,20 @@ export default function Settings() {
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
   const [subscriptionError, setSubscriptionError] = useState('')
+  const [dark, setDark] = useState(() => document.documentElement.dataset.theme === 'dark')
+
+  useEffect(() => {
+    const observer = new MutationObserver(() => setDark(document.documentElement.dataset.theme === 'dark'))
+    observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] })
+    return () => observer.disconnect()
+  }, [])
+
+  function toggleTheme() {
+    const next = dark ? 'light' : 'dark'
+    document.documentElement.dataset.theme = next
+    setDark(next === 'dark')
+    try { localStorage.setItem('opulit-theme', next) } catch { /* Keep the selection for this session. */ }
+  }
 
   useEffect(() => {
     let active = true
@@ -147,10 +161,10 @@ export default function Settings() {
       <section className="dashboard-main">
         <DashboardHeader />
         <div className="dashboard-content dashboard-content-hero">
-          <div className="settings-page-heading settings-home-heading">
+          <div className="settings-page-top"><div className="settings-page-heading settings-home-heading">
             <span className="settings-heading-icon"><SettingsIcon size={27} /></span><div><h1>Settings</h1>
             <p>Manage your business, subscription, and app access in one place.</p></div>
-          </div>
+          </div><button type="button" className="settings-theme-switch" onClick={toggleTheme} role="switch" aria-checked={dark} aria-label="Dark theme"><span className="settings-theme-label">{dark ? <Moon size={16} /> : <Sun size={16} />}<span>Dark mode</span></span><span className="settings-theme-track" aria-hidden="true"><span /></span></button></div>
           {!selectedSection ? <div className="settings-home-grid">
             <section className="settings-home-card settings-business-card"><span className="settings-home-icon business"><Store size={30} /></span><div className="settings-home-copy"><h2>Business Profile</h2><p>Basic information about your business.</p><button type="button" className="settings-home-button" onClick={() => setSelectedSection('Business Profile')}>Manage Profile <ArrowRight size={17} /></button></div><img className="settings-card-art settings-art-store" src="/settings-store-illustration.png" alt="" aria-hidden="true" /></section>
             <section className="settings-home-card settings-billing-card"><span className="settings-home-icon billing"><Crown size={30} /></span><div className="settings-home-copy"><h2>Plan &amp; Billing</h2><p>Manage your subscription and plan details.</p><button type="button" className="settings-home-button" onClick={() => setSelectedSection('Plan & Billing')}>Manage Billing <ArrowRight size={17} /></button></div><img className="settings-card-art settings-art-plan" src="/settings-plan-illustration.png" alt="" aria-hidden="true" /></section>

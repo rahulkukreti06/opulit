@@ -84,13 +84,14 @@ export function PwaProvider({ children }) {
   }, [queueSafeActivation])
 
   useEffect(() => {
-    const check = () => updateServiceWorker.current(false)
+    let registration
+    const check = () => registration?.update().catch(() => {})
     const onVisible = () => { if (document.visibilityState === 'visible') { check(); queueSafeActivation() } }
     const onFocus = () => { check(); queueSafeActivation() }
     const update = registerSW({
       immediate: true,
       onNeedRefresh() { updateAvailable.current = true; queueSafeActivation() },
-      onRegisteredSW(_url, registration) { registration?.update().catch(() => {}) },
+      onRegisteredSW(_url, registered) { registration = registered; check() },
       onRegisterError(error) { console.warn('PWA registration failed', error) },
     })
     updateServiceWorker.current = update
