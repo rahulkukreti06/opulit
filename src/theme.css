@@ -1,6 +1,12 @@
-/* Invert the existing interface palette while keeping real media unaltered. */
-html[data-theme='dark'] { filter: brightness(.9) invert(1) hue-rotate(180deg); background: #fff; }
-html[data-theme='dark'] img, html[data-theme='dark'] video, html[data-theme='dark'] canvas, html[data-theme='dark'] iframe { filter: invert(1) hue-rotate(180deg) brightness(1.1111); }
+/* Keep the appearance setting within the authenticated dashboard only. */
+html[data-dashboard-theme='dark'] .dashboard-page { filter: brightness(.9) invert(1) hue-rotate(180deg); background: #fff; }
+html[data-dashboard-theme='dark'] .dashboard-page img, html[data-dashboard-theme='dark'] .dashboard-page video, html[data-dashboard-theme='dark'] .dashboard-page canvas, html[data-dashboard-theme='dark'] .dashboard-page iframe { filter: invert(1) hue-rotate(180deg) brightness(1.1111); }
+/* Background artwork needs its own counter-filter because it cannot be targeted as an <img>. */
+html[data-dashboard-theme='dark'] .dashboard-promo-panel { background: none; }
+html[data-dashboard-theme='dark'] .dashboard-promo-panel::before { content: ''; position: absolute; inset: 0; background: url('/Opulit-feature-promotion.png') center/cover no-repeat; filter: invert(1) hue-rotate(180deg) brightness(1.1111); }
+/* The page filter reverses text colors, so use dark source colors here to render white on the dark card. */
+html[data-dashboard-theme='dark'] .dashboard-promo-text h3 { color: #000; }
+html[data-dashboard-theme='dark'] .dashboard-promo-text p { color: rgba(0, 0, 0, .78); }
 .theme-toggle { display: inline-grid; place-items: center; flex: 0 0 auto; width: 38px; height: 38px; padding: 0; border: 1px solid #e5e7e6; border-radius: 9px; background: #fff; color: #34383c; cursor: pointer; }
 .theme-toggle:hover { background: #f3f4f3; }
 .theme-toggle:focus-visible { outline: 2px solid #26864c; outline-offset: 2px; }
@@ -21,4 +27,4 @@ html[data-theme='dark'] img, html[data-theme='dark'] video, html[data-theme='dar
   .settings-theme-label { gap: 0; }
   .settings-theme-label > span, .settings-theme-track { display: none; }
 }
-@media print { html[data-theme='dark'], html[data-theme='dark'] img, html[data-theme='dark'] canvas { filter: none; } .theme-toggle { display: none; } }
+@media print { html[data-dashboard-theme='dark'] .dashboard-page, html[data-dashboard-theme='dark'] .dashboard-page img, html[data-dashboard-theme='dark'] .dashboard-page canvas { filter: none; } .theme-toggle { display: none; } }

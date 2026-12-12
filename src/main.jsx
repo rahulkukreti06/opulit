@@ -12,8 +12,15 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger'
 gsap.registerPlugin(ScrollTrigger)
 
 if (typeof window !== 'undefined') {
+  try {
+    const savedDashboardTheme = localStorage.getItem('opulit-dashboard-theme') ?? localStorage.getItem('opulit-theme')
+    document.documentElement.dataset.dashboardTheme = savedDashboardTheme === 'dark' ? 'dark' : 'light'
+  } catch {
+    document.documentElement.dataset.dashboardTheme = 'light'
+  }
+
   window.addEventListener('storage', (event) => {
-    if (event.key === 'opulit-theme') document.documentElement.dataset.theme = event.newValue === 'dark' ? 'dark' : 'light'
+    if (event.key === 'opulit-dashboard-theme') document.documentElement.dataset.dashboardTheme = event.newValue === 'dark' ? 'dark' : 'light'
   })
   const lenis = new Lenis({
     duration: 1.2,

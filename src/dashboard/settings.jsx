@@ -34,19 +34,19 @@ export default function Settings() {
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
   const [subscriptionError, setSubscriptionError] = useState('')
-  const [dark, setDark] = useState(() => document.documentElement.dataset.theme === 'dark')
+  const [dark, setDark] = useState(() => document.documentElement.dataset.dashboardTheme === 'dark')
 
   useEffect(() => {
-    const observer = new MutationObserver(() => setDark(document.documentElement.dataset.theme === 'dark'))
-    observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] })
+    const observer = new MutationObserver(() => setDark(document.documentElement.dataset.dashboardTheme === 'dark'))
+    observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-dashboard-theme'] })
     return () => observer.disconnect()
   }, [])
 
   function toggleTheme() {
     const next = dark ? 'light' : 'dark'
-    document.documentElement.dataset.theme = next
+    document.documentElement.dataset.dashboardTheme = next
     setDark(next === 'dark')
-    try { localStorage.setItem('opulit-theme', next) } catch { /* Keep the selection for this session. */ }
+    try { localStorage.setItem('opulit-dashboard-theme', next) } catch { /* Keep the selection for this session. */ }
   }
 
   useEffect(() => {

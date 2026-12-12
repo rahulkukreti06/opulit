@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { ArrowDownRight, ArrowRight, ArrowUpRight, ChevronDown, CreditCard, Dumbbell, FileText, IndianRupee, MoreHorizontal, Package, ReceiptText, Scissors, Search, ShoppingCart, Stethoscope, Store, UserRound, Users, UsersRound, X } from 'lucide-react'
+import { ArrowDownRight, ArrowRight, ArrowUpRight, ChevronDown, CreditCard, Dumbbell, FileText, IndianRupee, LogOut, MoreHorizontal, Package, ReceiptText, Scissors, Search, ShoppingCart, Stethoscope, Store, UserRound, Users, UsersRound, X } from 'lucide-react'
 import { useAuth } from '../context/useAuth'
 import { supabase } from '../lib/supabase'
 import { isInvoiceOverdue } from '../lib/invoiceStatus'
@@ -64,6 +64,7 @@ export default function Dashboard() {
   const [onboarding, setOnboarding] = useState(initialOnboarding)
   const [otherDetails, setOtherDetails] = useState({ businessType: '', role: '' })
   const [profileMenuOpen, setProfileMenuOpen] = useState(false)
+  const profileMenuRef = useRef(null)
   const [showActivityModal, setShowActivityModal] = useState(false)
   const [showInvoiceModal, setShowInvoiceModal] = useState(false)
 
@@ -78,6 +79,25 @@ export default function Dashboard() {
   const [orderItems, setOrderItems] = useState(() => cached?.orderItems ?? [])
   const [mobileSearchOpen, setMobileSearchOpen] = useState(false)
   const [searchQuery, setSearchQuery] = useState('')
+
+  useEffect(() => {
+    if (!profileMenuOpen) return
+
+    function closeProfileMenu(event) {
+      if (event.key === 'Escape' || ((event.type === 'pointerdown' || event.type === 'click') && !profileMenuRef.current?.contains(event.target))) {
+        setProfileMenuOpen(false)
+      }
+    }
+
+    document.addEventListener('pointerdown', closeProfileMenu, true)
+    document.addEventListener('click', closeProfileMenu, true)
+    document.addEventListener('keydown', closeProfileMenu)
+    return () => {
+      document.removeEventListener('pointerdown', closeProfileMenu, true)
+      document.removeEventListener('click', closeProfileMenu, true)
+      document.removeEventListener('keydown', closeProfileMenu)
+    }
+  }, [profileMenuOpen])
   const [searchData, setSearchData] = useState(() => cached?.searchData ?? { customers: [], products: [] })
   const [comingSoonFeature, setComingSoonFeature] = useState(null)
   const [revenueRange, setRevenueRange] = useState('30d')
@@ -484,13 +504,13 @@ export default function Dashboard() {
             <button className="dashboard-mobile-search-button" type="button" aria-label="Open search" onClick={() => setMobileSearchOpen(true)}><Search size={20} strokeWidth={2} /></button>
             <DashboardAlerts />
             <DashboardHelp />
-            <div className="dashboard-profile">
-              <button className="dashboard-profile-button" type="button" aria-expanded={profileMenuOpen} onClick={() => setProfileMenuOpen((isOpen) => !isOpen)}>
+            <div className="dashboard-profile" ref={profileMenuRef}>
+              <button className="dashboard-profile-button" type="button" aria-expanded={profileMenuOpen} aria-haspopup="menu" onClick={() => setProfileMenuOpen((isOpen) => !isOpen)}>
                 {googleAvatar ? <img src={googleAvatar} alt="Profile" className="dashboard-avatar dashboard-avatar-image" /> : <span className="dashboard-avatar" aria-hidden="true">{userInitial}</span>}
                 <span className="dashboard-profile-name">{getDisplayName()}</span>
                 <ChevronDown size={16} strokeWidth={2} aria-hidden="true" />
               </button>
-              {profileMenuOpen && <div className="dashboard-profile-menu"><button type="button" onClick={handleSignOut}>Log out</button></div>}
+              {profileMenuOpen && <div className="dashboard-profile-menu" role="menu"><button type="button" role="menuitem" onClick={handleSignOut}><LogOut size={14} strokeWidth={2} aria-hidden="true" />Log out</button></div>}
             </div>
           </div>
         </header>
