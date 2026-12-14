@@ -1,6 +1,36 @@
 /* Keep the appearance setting within the authenticated dashboard only. */
 html[data-dashboard-theme='dark'] .dashboard-page { filter: brightness(.9) invert(1) hue-rotate(180deg); background: #fff; }
 html[data-dashboard-theme='dark'] .dashboard-page img, html[data-dashboard-theme='dark'] .dashboard-page video, html[data-dashboard-theme='dark'] .dashboard-page canvas, html[data-dashboard-theme='dark'] .dashboard-page iframe { filter: invert(1) hue-rotate(180deg) brightness(1.1111); }
+/* Inverting the light dashboard also inverts its soft black shadows into bright halos. */
+html[data-dashboard-theme='dark'] .dashboard-page,
+html[data-dashboard-theme='dark'] .dashboard-page * { box-shadow: none !important; text-shadow: none !important; }
+/* A CSS filter creates a containing block, which breaks viewport-centred fixed
+   dialogs. While a dialog is open, move the dark-mode filter to the dialog
+   itself so the backdrop can stay centred in the actual browser viewport. */
+html[data-dashboard-theme='dark'] .dashboard-page:has(.dashboard-activity-backdrop, .inventory-modal-backdrop, .membership-modal-backdrop, .customer-modal-backdrop, .staff-modal-backdrop, .modal-overlay) { filter: none; }
+html[data-dashboard-theme='dark'] .dashboard-page:has(.dashboard-activity-backdrop, .inventory-modal-backdrop, .membership-modal-backdrop, .customer-modal-backdrop, .staff-modal-backdrop, .modal-overlay) > .dashboard-workspace { filter: brightness(.9) invert(1) hue-rotate(180deg); }
+html[data-dashboard-theme='dark'] .dashboard-page :is(.inventory-modal, .membership-modal, .customer-modal, .staff-modal, .modal-content, .dashboard-activity-modal) { filter: brightness(.9) invert(1) hue-rotate(180deg); }
+html[data-dashboard-theme='dark'] .dashboard-page :is(.inventory-modal, .membership-modal, .customer-modal, .staff-modal, .modal-content, .dashboard-activity-modal) :is(img, video, canvas, iframe) { filter: invert(1) hue-rotate(180deg) brightness(1.1111); }
+/* The invoice dialog is portalled to <body>. Filter the dialog itself, not
+   its backdrop: filtering the portal reverses the dark backdrop to white. */
+html[data-dashboard-theme='dark'] .invoice-modal-portal .invoice-modal { filter: brightness(.9) invert(1) hue-rotate(180deg); }
+html[data-dashboard-theme='dark'] .invoice-modal-portal .invoice-modal :is(img, video, canvas, iframe) { filter: invert(1) hue-rotate(180deg) brightness(1.1111); }
+html[data-dashboard-theme='dark'] .invoice-modal-portal .invoice-modal,
+html[data-dashboard-theme='dark'] .invoice-modal-portal .invoice-modal * { box-shadow: none !important; text-shadow: none !important; }
+/* Staff and membership dialogs are also portalled so their fixed backdrops
+   stay viewport-relative. Only invert their surfaces, never the backdrop. */
+html[data-dashboard-theme='dark'] body > .staff-modal-backdrop .staff-modal,
+html[data-dashboard-theme='dark'] body > .membership-modal-backdrop .membership-modal { filter: brightness(.9) invert(1) hue-rotate(180deg); }
+html[data-dashboard-theme='dark'] body > .staff-modal-backdrop .staff-modal :is(img, video, canvas, iframe),
+html[data-dashboard-theme='dark'] body > .membership-modal-backdrop .membership-modal :is(img, video, canvas, iframe) { filter: invert(1) hue-rotate(180deg) brightness(1.1111); }
+html[data-dashboard-theme='dark'] body > .staff-modal-backdrop .staff-modal,
+html[data-dashboard-theme='dark'] body > .staff-modal-backdrop .staff-modal *,
+html[data-dashboard-theme='dark'] body > .membership-modal-backdrop .membership-modal,
+html[data-dashboard-theme='dark'] body > .membership-modal-backdrop .membership-modal * { box-shadow: none !important; text-shadow: none !important; }
+/* Invoice creation is portalled outside the dashboard page. Keep the dashboard
+   filter on in that case, because the dialog cannot inherit its positioning
+   containing block. */
+html[data-dashboard-theme='dark']:has(.invoice-modal-portal) .dashboard-page { filter: brightness(.9) invert(1) hue-rotate(180deg); }
 /* Background artwork needs its own counter-filter because it cannot be targeted as an <img>. */
 html[data-dashboard-theme='dark'] .dashboard-promo-panel { background: none; }
 html[data-dashboard-theme='dark'] .dashboard-promo-panel::before { content: ''; position: absolute; inset: 0; background: url('/Opulit-feature-promotion.png') center/cover no-repeat; filter: invert(1) hue-rotate(180deg) brightness(1.1111); }

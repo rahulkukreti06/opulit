@@ -1,5 +1,53 @@
 .dashboard-page { --ink: #151617; --muted: #77736d; --line: #e5e1dc; --surface: #ffffff; min-height: 100vh; background: #faf9f7; color: var(--ink); font-family: "Avenir Next", "Segoe UI", sans-serif; -webkit-font-smoothing: antialiased; }
 
++
+/* A dialog owns scrolling while it is open; the dashboard behind it must stay fixed. */
+html:has(.dashboard-activity-backdrop),
+html:has(.inventory-modal-backdrop),
+html:has(.membership-modal-backdrop),
+html:has(.customer-modal-backdrop),
+html:has(.staff-modal-backdrop),
+html:has(.modal-overlay),
+html:has(.feature-coming-soon-backdrop),
+body:has(.dashboard-activity-backdrop),
+body:has(.inventory-modal-backdrop),
+body:has(.membership-modal-backdrop),
+body:has(.customer-modal-backdrop),
+body:has(.staff-modal-backdrop),
+body:has(.modal-overlay),
+body:has(.feature-coming-soon-backdrop) { overflow: hidden; overscroll-behavior: none; }
+.dashboard-activity-backdrop,
+.inventory-modal-backdrop,
+.membership-modal-backdrop,
+.customer-modal-backdrop,
+.staff-modal-backdrop,
+.modal-overlay,
+.feature-coming-soon-backdrop { overscroll-behavior: contain; }
++
+.membership-view { padding: 20px 23px 23px; }
+.membership-view-member { display: flex; align-items: center; gap: 11px; padding-bottom: 17px; border-bottom: 1px solid #edf0ee; }
+.membership-view-member > span { display: grid; place-items: center; width: 42px; height: 42px; border-radius: 50%; background: #edf2fd; color: #263c70; font-size: 12px; font-weight: 750; }
+.membership-view-member strong, .membership-view-member small { display: block; }
+.membership-view-member strong { color: #1d2023; font-size: 14px; }
+.membership-view-member small { margin-top: 3px; color: #747a80; font-size: 11px; }
+.membership-view dl { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin: 18px 0; }
+.membership-view dt { margin-bottom: 5px; color: #747a80; font-size: 10px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
+.membership-view dd { margin: 0; color: #25292c; font-size: 12px; font-weight: 600; }
+.membership-view footer { display: flex; justify-content: flex-end; gap: 9px; padding-top: 16px; border-top: 1px solid #edf0ee; }
+@media (max-width: 500px) { .membership-view { padding: 18px; }.membership-view dl { grid-template-columns: 1fr; gap: 13px; } }
++
+/* Membership action popup — aligned with the dashboard table action menus. */
+.membership-actions-cell { position: relative; width: 42px; text-align: right; }
+.membership-more-button { display: grid; place-items: center; width: 26px; height: 26px; margin-left: auto; padding: 0; border: 0; border-radius: 5px; background: transparent; color: #69727c; cursor: pointer; }
+.membership-more-button:hover { background: #f0f2f4; color: #151719; }
+.membership-action-menu { position: absolute; z-index: 100; min-width: 172px; padding: 5px; border: 1px solid #e2e5e7; border-radius: 10px; background: #fff; box-shadow: 0 8px 22px rgba(20, 24, 28, .14); }
+.membership-action-menu-fixed { position: fixed; top: auto; right: auto; }
+.membership-action-menu button { display: flex; width: 100%; height: 40px; align-items: center; gap: 9px; padding: 0 12px; border: 0; border-radius: 7px; background: transparent; color: #34383c; cursor: pointer; font: inherit; font-size: 12px; font-weight: 600; text-align: left; }
+.membership-action-menu button + button { border-top: 1px solid #eef0f1; border-radius: 0 0 7px 7px; }
+.membership-action-menu button:hover { background: #f3f5f6; }
+.membership-action-menu button.is-danger { color: #dc2626; }
+.membership-action-menu button.is-danger:hover { background: #fee2e2; }
+.membership-action-menu button svg { flex: 0 0 auto; }
 .dashboard-workspace { display: grid; grid-template-columns: 224px minmax(0, 1fr); min-height: 100vh; background: #fff; align-items: start; }
 
 .dashboard-sidebar { position: sticky; top: 0; align-self: start; height: 100vh; border-right: 1px solid #ececec; background: #fff; padding: 22px 10px; box-sizing: border-box; }
@@ -109,6 +157,17 @@
 @media (max-width: 760px) { .membership-content { padding: 18px 14px 70px; }.membership-title h1 { font-size: 29px; }.membership-title p { font-size: 12px; }.membership-hero-actions { width: 100%; }.membership-hero-actions > * { flex: 1; padding: 0 10px; font-size: 11px; }.membership-stats { gap: 10px; }.membership-stat { min-height: 92px; padding: 13px; gap: 10px; }.membership-stat-icon { width: 35px; height: 35px; }.membership-stat strong { font-size: 23px; }.membership-stat p { font-size: 11px; }.membership-stat small { display: none; }.membership-list-header { align-items: flex-start; flex-direction: column; }.membership-filters { width: 100%; justify-content: flex-start; overflow-x: auto; }.membership-filters select { min-width: 105px; }.membership-search { flex: 1; min-width: 130px; }.membership-side { grid-template-columns: 1fr; }.membership-list-card { border-radius: 13px; }.membership-table-footer { padding: 13px 15px; }.membership-form-grid { grid-template-columns: 1fr; }.add-plan-form > div { grid-template-columns: 1fr; }.membership-modal { border-radius: 14px; }.membership-modal > header, .membership-form, .add-plan-form { padding-left: 17px; padding-right: 17px; } }
 
 .membership-title h1 { font-size: 32px; }.membership-title p { color: #72777d; font-size: 13px; }.membership-title-icon { width: 45px; height: 45px; border-radius: 50%; background: #e6f6eb; }.membership-primary, .membership-secondary { min-height: 38px; border-radius: 8px; font-size: 12px; box-shadow: none; }.membership-primary { border-color: #171819; background: #171819; }.membership-primary:hover { background: #34363a; }.membership-stat { min-height: 118px; border-color: #e8eaeb; border-radius: 12px; box-shadow: 0 3px 12px rgba(20,24,28,.025); }.membership-stat-icon { border-radius: 50%; }.membership-stat strong { font-size: 22px; }.membership-list-card, .membership-side-card { border-color: #e8eaeb; border-radius: 12px; box-shadow: 0 3px 12px rgba(20,24,28,.025); }.membership-list-header { flex-wrap: wrap; }.membership-filters { flex-wrap: wrap; }.membership-quick-action.featured { background: #f1f7f3; }.membership-quick-action.featured > span { background: #171819; }.membership-notice button { display: grid; place-items: center; width: 30px; height: 30px; padding: 0; }
+
+/* Members panel follows the Team directory search-and-filter layout. */
+.membership-list-card { border-radius: 12px; }
+.membership-list-header { display: block; padding: 24px 21px 15px; }
+.membership-list-header h2 { font-size: 20px; letter-spacing: -.03em; }
+.membership-list-header p { margin-top: 6px; color: #6d737c; font-size: 13px; }
+.membership-filters { display: flex; flex-wrap: nowrap; justify-content: flex-start; gap: 10px; margin-top: 16px; }
+.membership-filters select, .membership-search { min-height: 48px; border-color: #dedfe1; border-radius: 9px; color: #24272b; font-size: 14px; }
+.membership-filters select { flex: 0 0 178px; min-width: 0; padding: 0 14px; }
+.membership-search { flex: 1 1 auto; width: auto; padding: 0 14px; color: #69716e; }
+.membership-search input { font-size: 14px; }
 @media (max-width: 760px) { .dashboard-content.membership-content { width: 100%; margin: 0; padding: 22px 14px 70px; }.membership-title h1 { font-size: 28px; }.membership-stat { min-height: 92px; }.membership-filters { overflow: visible; }.membership-search { flex-basis: 100%; } }
 
 /* Membership plan manager */
@@ -129,6 +188,36 @@
 
 @media (min-width: 761px) { .membership-plan-footer { padding: 16px 23px 23px; border-top: 1px solid #e8ebea; background: #fff; }.membership-plan-footer .membership-primary { width: 100%; min-height: 44px; margin: 0; } }
 
+/* Keep membership dialogs above every dashboard layer.  On phones the plan
+   manager is a full-screen sheet, so no page, header, or bottom navigation
+   remains visible around it. */
+.membership-modal-backdrop { z-index: 1300; }
+@media (max-width: 760px) {
+  .membership-modal-backdrop { align-items: stretch; padding: 0; }
+  .membership-modal:has(.membership-plan-manager) {
+    width: 100%;
+    height: 100dvh;
+    max-height: none;
+    border: 0;
+    border-radius: 0;
+  }
+
+  /* Creating a membership is a focused form, so present it as a centered
+     dialog instead of the edge-to-edge plan-management sheet. */
+  .membership-modal-backdrop:has(.membership-create-form) {
+    align-items: center;
+    padding: 16px;
+  }
+  .membership-modal:has(.membership-create-form) {
+    width: min(100%, 560px);
+    height: min(720px, calc(100dvh - 64px));
+    max-height: calc(100dvh - 64px);
+    border: 1px solid #e5e9e6;
+    border-radius: 18px;
+    box-shadow: 0 22px 60px rgba(0, 0, 0, .24);
+  }
+}
+
 @media (max-width: 760px) { .membership-modal:has(.membership-form) { display: flex; flex-direction: column; height: calc(100dvh - 96px - env(safe-area-inset-bottom)); overflow: hidden; }.membership-modal:has(.membership-form) > header { flex: 0 0 auto; }.membership-form { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }.membership-form footer { position: sticky; bottom: 0; z-index: 1; margin-right: -17px; margin-left: -17px; padding: 14px 17px calc(14px + env(safe-area-inset-bottom)); border-top: 1px solid #e8ebea; background: #fff; } }
 
 /* Invoice-style new membership form. */
@@ -146,6 +235,103 @@
 /* Match the two-row management-panel layout used on Customers and Inventory. */
 .membership-list-header { display: block; padding: 16px 16px 12px; }.membership-list-header h2 { margin: 0; color: #1d2023; font-size: 17px; letter-spacing: -.025em; }.membership-list-header p { margin: 4px 0 0; color: #80858a; font-size: 11px; }.membership-filters { justify-content: flex-start; margin-top: 14px; }.membership-filters select, .membership-search { min-height: 36px; border-color: #e1e5e8; border-radius: 7px; font-size: 11px; }.membership-search { width: 184px; }
 .membership-table-footer button { display: none; }.membership-table-footer { justify-content: flex-start; }
+
+/* A membership's payment state is separate from its expiry state. */
+.membership-payment { display: inline-flex; align-items: center; gap: 6px; padding: 5px 9px; border-radius: 100px; background: #eaf8ed; color: #107633; font-size: 11px; font-weight: 600; white-space: nowrap; }
+.membership-payment i { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.membership-payment.unpaid { background: #ffeded; color: #c43030; }
+.membership-payment-date { display: block; margin-top: 4px; color: #747a80; font-size: 10px; white-space: nowrap; }
+
+html.dialog-scroll-locked,
+body.dialog-scroll-locked {
+  overflow: hidden !important;
+  overscroll-behavior: none;
+}
+
+/* Keep every dialog inside the visible viewport. Headers and action bars stay
+   available while only the dialog's content area scrolls. */
+.inventory-modal-backdrop,
+.membership-modal-backdrop,
+.customer-modal-backdrop,
+.staff-modal-backdrop,
+.modal-overlay,
+.dashboard-activity-backdrop {
+  box-sizing: border-box;
+  min-height: 100dvh;
+}
+
+.inventory-modal {
+  box-sizing: border-box;
+  height: min(780px, calc(100dvh - 48px));
+  max-height: calc(100dvh - 48px);
+}
+
+.inventory-modal > form {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.customer-modal {
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  max-height: calc(100dvh - 40px);
+  overflow: hidden;
+}
+
+.customer-modal-fields {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+.customer-modal-actions { flex: 0 0 auto; }
+
+.staff-modal:not(.staff-payroll-modal) {
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  max-height: calc(100dvh - 40px);
+}
+
+.staff-modal:not(.staff-payroll-modal) .staff-form-fields {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+.staff-modal:not(.staff-payroll-modal) footer { flex: 0 0 auto; }
+
+.modal-content {
+  box-sizing: border-box;
+  height: min(720px, calc(100dvh - 48px));
+  max-height: calc(100dvh - 48px);
+}
+
+.dashboard-activity-modal {
+  height: min(820px, calc(100dvh - 40px));
+  max-height: calc(100dvh - 40px);
+}
+
+.membership-modal { max-height: min(700px, calc(100dvh - 36px)); }
+.membership-modal:has(.membership-create-form) { height: min(720px, calc(100dvh - 40px)); }
+
+@media (max-width: 560px) {
+  .inventory-modal-backdrop { padding: 12px; align-items: center; }
+  .inventory-modal { width: 100%; height: calc(100dvh - 24px); max-height: calc(100dvh - 24px); border-radius: 16px; }
+  .customer-modal-backdrop, .staff-modal-backdrop, .modal-overlay { padding: 12px; }
+  .customer-modal, .staff-modal:not(.staff-payroll-modal), .modal-content { max-height: calc(100dvh - 24px); }
+  .membership-modal { max-height: calc(100dvh - 24px); }
+  .membership-modal:has(.membership-create-form) { height: calc(100dvh - 24px); }
+  .dashboard-activity-modal { height: calc(100dvh - 24px); max-height: calc(100dvh - 24px); }
+}
 
 .membership-table-footer { justify-content: space-between; }.membership-pagination { display: flex; align-items: center; gap: 8px; }.membership-table-footer .membership-pagination button { display: grid; place-items: center; width: 36px; min-height: 36px; padding: 0; border: 1px solid #dce1df; border-radius: 8px; background: #fff; color: #4e5753; font-size: 12px; font-weight: 600; }.membership-table-footer .membership-pagination button:hover:not(:disabled) { border-color: #aaafad; background: #f6f7f6; color: #171a18; }.membership-table-footer .membership-pagination button.is-active { border-color: #171819; background: #171819; color: #fff; }.membership-table-footer .membership-pagination button:disabled { cursor: not-allowed; opacity: .45; }
 
@@ -176,6 +362,25 @@
 .membership-table td { font-size: 11px; }
 @media (max-width: 1100px) { .membership-layout { grid-template-columns: 1fr; }.membership-hero { align-items: flex-start; } }
 @media (max-width: 760px) { .membership-stat { min-height: 118px; padding: 14px 12px; }.membership-stat-icon { width: 38px; height: 38px; }.membership-stat p { font-size: 12px; }.membership-stat strong { font-size: 22px; }.membership-stat small { display: block; font-size: 10px; } }
+
+/* Small-screen KPI cards: preserve a clean two-column grid without splitting
+   the metric names across lines. */
+@media (max-width: 760px) {
+  .membership-stats { gap: 12px; margin-bottom: 16px; }
+  .membership-stat { height: 92px; min-height: 92px; padding: 9px; gap: 8px; border-radius: 14px; }
+  .membership-stat-icon { width: 34px; height: 34px; }
+  .membership-stat > div { display: flex; align-self: stretch; flex-direction: column; justify-content: space-between; min-width: 0; }
+  .membership-stat p { overflow: hidden; font-size: 11px; letter-spacing: -.015em; text-overflow: ellipsis; white-space: nowrap; }
+  .membership-stat strong { margin: 0; font-size: 22px; line-height: .9; }
+  .membership-stat small { display: block; overflow: hidden; font-size: 10px; line-height: 1.25; text-overflow: ellipsis; white-space: nowrap; }
+}
+@media (max-width: 380px) {
+  .membership-stat { height: 88px; min-height: 88px; padding: 8px; gap: 7px; }
+  .membership-stat-icon { width: 32px; height: 32px; }
+  .membership-stat p { font-size: 10px; }
+  .membership-stat strong { font-size: 22px; }
+  .membership-stat small { font-size: 9px; }
+}
 
 .dashboard-content-hero, .customer-content { flex: 1; box-sizing: border-box; }
 
@@ -5770,7 +5975,7 @@
 .staff-filters { gap: 9px; }.staff-filter-select, .staff-filter-search { display: flex; align-items: center; gap: 8px; height: 40px; box-sizing: border-box; border: 1px solid #dbdaec; border-radius: 9px; background: white; color: #363752; padding: 0 11px; }.staff-filter-select { position: relative; min-width: 142px; }.staff-filter-select select { width: 100%; border: 0; outline: 0; appearance: none; background: transparent; color: inherit; font: inherit; font-size: 12px; }.staff-filter-select svg { pointer-events: none; }.staff-filter-search { width: 170px; }.staff-filter-search input { width: 100%; min-width: 0; border: 0; outline: 0; color: inherit; font: inherit; font-size: 12px; }
 .staff-table-scroll { overflow-x: auto; }.staff-table { width: 100%; min-width: 920px; border-collapse: collapse; color: #252642; }.staff-table th { padding: 14px 20px; background: #fafaff; color: #22233f; font-size: 12px; text-align: left; }.staff-table td { padding: 10px 20px; border-top: 1px solid #eeeef7; font-size: 13px; }.staff-table tbody tr:hover { background: #fcfbff; }
 .staff-person { gap: 11px; }.staff-person-avatar { display: grid; place-items: center; width: 39px; height: 39px; border-radius: 50%; color: #33215d; font-weight: 800; font-size: 12px; }.avatar-0 { background: #f7dccf; }.avatar-1 { background: #d9e9ff; }.avatar-2 { background: #f7d8e9; }.avatar-3 { background: #eee0ff; }.staff-person strong, .staff-person small { display: block; }.staff-person strong { color: #15162d; font-size: 13px; }.staff-person small { margin-top: 3px; color: #72738a; font-size: 11px; }.staff-role-pill { display: inline-flex; align-items: center; gap: 7px; border-radius: 8px; background: #f0edfb; color: #34345a; padding: 7px 9px; font-size: 12px; font-weight: 650; }.staff-date { gap: 8px; white-space: nowrap; color: #3d3e5b; }.staff-month { color: #53546f; font-weight: 500; }.staff-payment { display: inline-flex; flex-direction: column; align-items: center; min-width: 70px; border-radius: 8px; padding: 6px 10px; font-size: 12px; font-weight: 700; }.staff-payment small { margin-top: 2px; font-size: 10px; font-weight: 500; }.staff-payment.pending { background: #fff0f1; color: #c5192a; }.staff-status { display: inline-flex; align-items: center; gap: 8px; color: #168334; font-size: 13px; }.staff-status i { width: 10px; height: 10px; border-radius: 50%; background: #12bf3d; }.staff-row-actions { justify-content: flex-end; gap: 5px; }.staff-row-actions > button, .staff-more > button { display: grid; place-items: center; width: 32px; height: 32px; border: 0; border-radius: 7px; background: transparent; color: #3c3d59; cursor: pointer; }.staff-row-actions > button:hover, .staff-more > button:hover { background: #f0eff8; }.staff-more { position: relative; }.staff-action-menu { position: absolute; z-index: 5; right: 0; top: 34px; padding: 5px; border: 1px solid #e4e2ef; border-radius: 8px; background: white; box-shadow: 0 10px 22px rgba(26,20,67,.16); }.staff-action-menu button { display: flex; align-items: center; gap: 7px; border: 0; border-radius: 5px; background: transparent; color: #c01b2b; cursor: pointer; padding: 8px 10px; font: inherit; font-size: 12px; }.staff-action-menu button:hover { background: #fff0f1; }.staff-empty { padding: 46px !important; color: #77778d; text-align: center; }.staff-error { margin: 0; padding: 10px 18px; background: #fff2f3; color: #b42318; font-size: 12px; }
-.staff-modal-backdrop { position: fixed; z-index: 100; inset: 0; display: grid; place-items: center; padding: 20px; background: rgba(16,13,48,.45); backdrop-filter: blur(5px); }.staff-modal { width: min(100%, 580px); border: 1px solid #e4e2f3; border-radius: 17px; background: white; box-shadow: 0 24px 65px rgba(17,12,52,.3); overflow: hidden; }.staff-modal header, .staff-modal footer { display: flex; align-items: center; justify-content: space-between; padding: 20px 23px; }.staff-modal header { border-bottom: 1px solid #ecebf5; }.staff-modal h2 { margin: 0; color: #171731; font-size: 20px; letter-spacing: -.03em; }.staff-modal header p { margin: 5px 0 0; color: #6c6d84; font-size: 12px; }.staff-modal header > button { display: grid; place-items: center; width: 33px; height: 33px; border: 0; border-radius: 8px; background: #f5f4fb; color: #3d3e58; cursor: pointer; }.staff-form-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; padding: 23px; }.staff-form-fields label { display: grid; gap: 7px; }.staff-form-fields span { color: #38394f; font-size: 12px; font-weight: 650; }.staff-form-fields input { min-height: 40px; box-sizing: border-box; border: 1px solid #dddced; border-radius: 8px; outline-color: #7a35e8; padding: 0 10px; color: #242541; font: inherit; font-size: 13px; }.staff-modal footer { justify-content: flex-end; gap: 9px; border-top: 1px solid #ecebf5; }.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
+.staff-modal-backdrop { position: fixed; z-index: 100; inset: 0; display: grid; place-items: center; padding: 20px; background: rgba(17,18,19,.45); backdrop-filter: blur(5px); }.staff-modal { width: min(100%, 580px); border: 1px solid #e4e2f3; border-radius: 17px; background: white; box-shadow: 0 24px 65px rgba(17,12,52,.3); overflow: hidden; }.staff-modal header, .staff-modal footer { display: flex; align-items: center; justify-content: space-between; padding: 20px 23px; }.staff-modal header { border-bottom: 1px solid #ecebf5; }.staff-modal h2 { margin: 0; color: #171731; font-size: 20px; letter-spacing: -.03em; }.staff-modal header p { margin: 5px 0 0; color: #6c6d84; font-size: 12px; }.staff-modal header > button { display: grid; place-items: center; width: 33px; height: 33px; border: 0; border-radius: 8px; background: #f5f4fb; color: #3d3e58; cursor: pointer; }.staff-form-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; padding: 23px; }.staff-form-fields label { display: grid; gap: 7px; }.staff-form-fields span { color: #38394f; font-size: 12px; font-weight: 650; }.staff-form-fields input { min-height: 40px; box-sizing: border-box; border: 1px solid #dddced; border-radius: 8px; outline-color: #7a35e8; padding: 0 10px; color: #242541; font: inherit; font-size: 13px; }.staff-modal footer { justify-content: flex-end; gap: 9px; border-top: 1px solid #ecebf5; }.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
 @media (max-width: 1160px) { .staff-stats { grid-template-columns: repeat(3, 1fr); }.staff-heading { align-items: flex-start; flex-direction: column; }.staff-heading-actions { width: 100%; }.staff-heading-actions .staff-add-button { margin-left: auto; } }
 @media (max-width: 760px) { .staff-content { padding: 20px 14px 78px; }.staff-heading-icon { width: 52px; height: 52px; border-radius: 14px; }.staff-heading h1 { font-size: 28px; }.staff-heading p { font-size: 13px; }.staff-heading-actions { flex-wrap: wrap; }.staff-secondary-button, .staff-add-button { min-height: 42px; padding: 0 13px; font-size: 12px; }.staff-stats { grid-template-columns: repeat(2, minmax(145px, 1fr)); gap: 10px; }.staff-stat { min-width: 0; padding: 13px; }.staff-stat-icon { width: 38px; height: 38px; }.staff-stat strong { font-size: 17px; }.staff-stat span { font-size: 10px; }.staff-toolbar { align-items: stretch; flex-direction: column; padding: 10px; }.staff-tabs { overflow-x: auto; }.staff-tabs button { padding: 9px 11px; font-size: 12px; }.staff-filters { width: 100%; }.staff-filter-select, .staff-filter-search { flex: 1; }.staff-filter-search { width: auto; }.staff-form-fields { grid-template-columns: 1fr; }.staff-modal { max-height: calc(100vh - 30px); overflow: auto; } }
 

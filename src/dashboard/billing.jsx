@@ -1,4 +1,5 @@
 import { useEffect, useState, useMemo, useRef } from 'react'
+import { createPortal } from 'react-dom'
 
 import { ArrowDownToLine, ArrowUpRight, Bell, CalendarDays, CheckCircle2, ChevronLeft, ChevronRight, Copy, Ellipsis, Eye, FileText, Filter, IndianRupee, LayoutDashboard, Package, Pencil, Plus, Repeat2, Search, Settings2, Sparkles, Trash2, UserRound, X } from 'lucide-react'
 
@@ -716,7 +717,7 @@ export function InvoiceModal({ business, initialCustomerId = '', onClose }) {
     setShareOptionsOpen(true)
   }
 
-  return <div className="dashboard-activity-backdrop" role="presentation" onMouseDown={(event) => {
+  return createPortal(<div className="dashboard-activity-backdrop invoice-modal-portal" role="presentation" onMouseDown={(event) => {
     if (event.target === event.currentTarget) onClose()
   }}>
     <section className={`dashboard-activity-modal invoice-modal ${invoice ? 'invoice-printable' : ''}`} role="dialog" aria-modal="true" aria-labelledby="create-invoice-title">
@@ -792,7 +793,7 @@ export function InvoiceModal({ business, initialCustomerId = '', onClose }) {
         <footer className="invoice-modal-footer"><button type="button" className="invoice-discard-button" onClick={discardInvoice} disabled={saving}>{saving ? 'Discarding...' : 'Discard'}</button><button type="button" className="inventory-modal-cancel" onClick={onClose}>Done</button><button type="button" className="inventory-modal-cancel" onClick={printInvoice}>Print</button><button type="button" className="inventory-modal-cancel" onClick={downloadInvoice}>Save as PDF</button><button type="button" className="inventory-modal-submit" onClick={shareInvoice} disabled={entitlements.loading || (!entitlements.hasFeature('whatsapp_billing') && !entitlements.hasFeature('email_billing'))}>Send Invoice</button></footer>
       </>}
     </section>
-  </div>
+  </div>, document.body)
 }
 
 function InvoiceFormSection({ number, title, action, onAction, children }) {

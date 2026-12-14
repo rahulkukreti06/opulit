@@ -28,11 +28,51 @@ import Customers from "./dashboard/customers";
 import Staff from "./dashboard/staff";
 import Memberships from "./dashboard/memberships";
 import Settings from "./dashboard/settings";
+
 import Billing from "./dashboard/billing";
 import DashboardMobileNav from "./dashboard/DashboardMobileNav";
 import Reports from "./dashboard/Reports";
 import { Terms, Privacy } from "./legal";
 import AdminSubscriptions from "./dashboard/admin/AdminSubscriptions";
+
+const DIALOG_SELECTOR = [
+  '.dashboard-activity-backdrop',
+  '.inventory-modal-backdrop',
+  '.membership-modal-backdrop',
+  '.customer-modal-backdrop',
+  '.staff-modal-backdrop',
+  '.modal-overlay',
+  '.feature-coming-soon-backdrop',
+].join(', ')
+
+function useDialogScrollLock() {
+  useEffect(() => {
+    let locked = false
+
+    const sync = () => {
+      const shouldLock = Boolean(document.querySelector(DIALOG_SELECTOR))
+      if (shouldLock === locked) return
+
+      locked = shouldLock
+      document.documentElement.classList.toggle('dialog-scroll-locked', shouldLock)
+      document.body.classList.toggle('dialog-scroll-locked', shouldLock)
+
+      if (shouldLock) window.lenis?.stop?.()
+      else window.lenis?.start?.()
+    }
+
+    const observer = new MutationObserver(sync)
+    observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] })
+    sync()
+
+    return () => {
+      observer.disconnect()
+      document.documentElement.classList.remove('dialog-scroll-locked')
+      document.body.classList.remove('dialog-scroll-locked')
+      if (locked) window.lenis?.start?.()
+    }
+  }, [])
+}
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -1183,6 +1223,7 @@ function Home() {
 
 function App() {
   const location = useLocation();
+  useDialogScrollLock();
   const isDashboardRoute = location.pathname === '/dashboard' ||
     location.pathname.startsWith('/dashboard/') ||
     location.pathname.startsWith('/admin/');
