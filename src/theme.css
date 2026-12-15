@@ -10,6 +10,9 @@ html[data-dashboard-theme='dark'] .dashboard-page * { box-shadow: none !importan
 html[data-dashboard-theme='dark'] .dashboard-page:has(.dashboard-activity-backdrop, .inventory-modal-backdrop, .membership-modal-backdrop, .customer-modal-backdrop, .staff-modal-backdrop, .modal-overlay) { filter: none; }
 html[data-dashboard-theme='dark'] .dashboard-page:has(.dashboard-activity-backdrop, .inventory-modal-backdrop, .membership-modal-backdrop, .customer-modal-backdrop, .staff-modal-backdrop, .modal-overlay) > .dashboard-workspace { filter: brightness(.9) invert(1) hue-rotate(180deg); }
 html[data-dashboard-theme='dark'] .dashboard-page :is(.inventory-modal, .membership-modal, .customer-modal, .staff-modal, .modal-content, .dashboard-activity-modal) { filter: brightness(.9) invert(1) hue-rotate(180deg); }
+/* Recent Activity stays inside the already-inverted workspace, so applying a
+   second inversion here would turn the dialog light again. */
+html[data-dashboard-theme='dark'] .dashboard-page:has(.dashboard-activity-backdrop) .dashboard-activity-modal { filter: none; }
 html[data-dashboard-theme='dark'] .dashboard-page :is(.inventory-modal, .membership-modal, .customer-modal, .staff-modal, .modal-content, .dashboard-activity-modal) :is(img, video, canvas, iframe) { filter: invert(1) hue-rotate(180deg) brightness(1.1111); }
 /* The invoice dialog is portalled to <body>. Filter the dialog itself, not
    its backdrop: filtering the portal reverses the dark backdrop to white. */
@@ -20,13 +23,33 @@ html[data-dashboard-theme='dark'] .invoice-modal-portal .invoice-modal * { box-s
 /* Staff and membership dialogs are also portalled so their fixed backdrops
    stay viewport-relative. Only invert their surfaces, never the backdrop. */
 html[data-dashboard-theme='dark'] body > .staff-modal-backdrop .staff-modal,
-html[data-dashboard-theme='dark'] body > .membership-modal-backdrop .membership-modal { filter: brightness(.9) invert(1) hue-rotate(180deg); }
+html[data-dashboard-theme='dark'] body > .membership-modal-backdrop .membership-modal,
+html[data-dashboard-theme='dark'] body > .dashboard-activity-backdrop .dashboard-activity-modal { filter: brightness(.9) invert(1) hue-rotate(180deg); }
 html[data-dashboard-theme='dark'] body > .staff-modal-backdrop .staff-modal :is(img, video, canvas, iframe),
-html[data-dashboard-theme='dark'] body > .membership-modal-backdrop .membership-modal :is(img, video, canvas, iframe) { filter: invert(1) hue-rotate(180deg) brightness(1.1111); }
+html[data-dashboard-theme='dark'] body > .membership-modal-backdrop .membership-modal :is(img, video, canvas, iframe),
+html[data-dashboard-theme='dark'] body > .dashboard-activity-backdrop .dashboard-activity-modal :is(img, video, canvas, iframe) { filter: invert(1) hue-rotate(180deg) brightness(1.1111); }
 html[data-dashboard-theme='dark'] body > .staff-modal-backdrop .staff-modal,
 html[data-dashboard-theme='dark'] body > .staff-modal-backdrop .staff-modal *,
 html[data-dashboard-theme='dark'] body > .membership-modal-backdrop .membership-modal,
-html[data-dashboard-theme='dark'] body > .membership-modal-backdrop .membership-modal * { box-shadow: none !important; text-shadow: none !important; }
+html[data-dashboard-theme='dark'] body > .membership-modal-backdrop .membership-modal *,
+html[data-dashboard-theme='dark'] body > .dashboard-activity-backdrop .dashboard-activity-modal,
+html[data-dashboard-theme='dark'] body > .dashboard-activity-backdrop .dashboard-activity-modal * { box-shadow: none !important; text-shadow: none !important; }
+html[data-dashboard-theme='dark'] body > .invoice-detail-modal-portal .stored-invoice-modal { filter: brightness(.9) invert(1) hue-rotate(180deg); }
+html[data-dashboard-theme='dark'] body > .invoice-detail-modal-portal .stored-invoice-modal :is(img, video, canvas, iframe) { filter: invert(1) hue-rotate(180deg) brightness(1.1111); }
+html[data-dashboard-theme='dark'] body > .invoice-detail-modal-portal .stored-invoice-modal,
+html[data-dashboard-theme='dark'] body > .invoice-detail-modal-portal .stored-invoice-modal * { box-shadow: none !important; text-shadow: none !important; }
+/* Customer details on phones are portalled to the viewport so the header is
+   never clipped by the filtered dashboard's scroll position. */
+html[data-dashboard-theme='dark'] body > .customer-detail-overlay { filter: brightness(.9) invert(1) hue-rotate(180deg); }
+html[data-dashboard-theme='dark'] body > .customer-detail-overlay :is(img, video, canvas, iframe) { filter: invert(1) hue-rotate(180deg) brightness(1.1111); }
+html[data-dashboard-theme='dark'] body > .customer-detail-overlay,
+html[data-dashboard-theme='dark'] body > .customer-detail-overlay * { box-shadow: none !important; text-shadow: none !important; }
+html[data-dashboard-theme='dark'] body > .staff-action-menu-portal { filter: brightness(.9) invert(1) hue-rotate(180deg); }
+html[data-dashboard-theme='dark'] body > .staff-action-menu-portal,
+html[data-dashboard-theme='dark'] body > .staff-action-menu-portal * { box-shadow: none !important; text-shadow: none !important; }
+html[data-dashboard-theme='dark'] body > .dashboard-action-menu-portal { filter: brightness(.9) invert(1) hue-rotate(180deg); }
+html[data-dashboard-theme='dark'] body > .dashboard-action-menu-portal,
+html[data-dashboard-theme='dark'] body > .dashboard-action-menu-portal * { box-shadow: none !important; text-shadow: none !important; }
 /* Invoice creation is portalled outside the dashboard page. Keep the dashboard
    filter on in that case, because the dialog cannot inherit its positioning
    containing block. */

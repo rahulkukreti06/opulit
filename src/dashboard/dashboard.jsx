@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { ArrowDownRight, ArrowRight, ArrowUpRight, ChevronDown, CreditCard, Dumbbell, FileText, IndianRupee, LogOut, MoreHorizontal, Package, ReceiptText, Scissors, Search, ShoppingCart, Stethoscope, Store, UserRound, Users, UsersRound, X } from 'lucide-react'
 import { useAuth } from '../context/useAuth'
@@ -624,7 +625,7 @@ export default function Dashboard() {
       </section>
       {showInvoiceModal && <BillingInvoiceModal business={businesses[0]} onClose={() => setShowInvoiceModal(false)} />}
       {comingSoonFeature && <FeatureComingSoonModal feature={comingSoonFeature} onClose={() => setComingSoonFeature(null)} />}
-      {showActivityModal && <div className="dashboard-activity-backdrop" role="presentation" onMouseDown={(event) => {
+      {showActivityModal && createPortal(<div className="dashboard-activity-backdrop" role="presentation" onMouseDown={(event) => {
         if (event.target === event.currentTarget) setShowActivityModal(false)
       }}>
         <section className="dashboard-activity-modal" role="dialog" aria-modal="true" aria-labelledby="recent-activity-title">
@@ -641,7 +642,7 @@ export default function Dashboard() {
             <ActivityList items={activityItems} onInvoiceClick={openActivityInvoice} />
           </div>
         </section>
-      </div>}
+      </div>, document.body)}
       {selectedInvoice && <StoredInvoiceModal invoice={selectedInvoice} items={orderItems.filter((item) => item.order_id === selectedInvoice.id)} onClose={() => setSelectedInvoice(null)} onDownload={() => downloadStoredInvoice(selectedInvoice)} onPrint={() => printStoredInvoice(selectedInvoice)} business={businesses[0]} />}
     </div>}
   </main>
@@ -1019,10 +1020,10 @@ function Onboarding({ onboarding, otherDetails, stepIndex, error, saving, onChan
 }
 
 function StoredInvoiceModal({ invoice, items, onClose, onDownload, onPrint, business }) {
-  return <div className="dashboard-activity-backdrop" role="presentation" onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
+  return createPortal(<div className="dashboard-activity-backdrop invoice-detail-modal-portal" role="presentation" onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
     <section className="dashboard-activity-modal stored-invoice-modal" role="dialog" aria-modal="true" aria-labelledby="stored-invoice-title">
       <header className="invoice-preview-topbar"><div><h2 id="stored-invoice-title">Invoice {invoice.invoice_number || `#${invoice.id.slice(0, 6).toUpperCase()}`}</h2><p>Saved invoice</p></div><button type="button" className="dashboard-activity-modal-close" onClick={onClose} aria-label="Close invoice"><X size={17} /></button></header>
       <div className="dashboard-activity-modal-body invoice-preview-body"><article className="invoice-paper"><div className="invoice-paper-brand"><div><h2>{business?.name || 'OPULIT'}</h2><strong>{business?.business_type || 'Business'}</strong></div><div className="invoice-paper-number"><strong>INVOICE</strong><span>#{invoice.invoice_number || invoice.id.slice(0, 6).toUpperCase()}</span></div></div><div className="invoice-bill-to"><span>Bill To</span><strong>{invoice.customers?.name || 'Walk-in customer'}</strong><small>{invoice.customers?.email || invoice.customers?.phone || 'No contact details'}</small></div><div className="invoice-preview-table"><div className="invoice-preview-table-head"><span>#</span><span>Product</span><span>Qty</span><span>Price</span><span>Total</span></div>{items.map((item, index) => <div className="invoice-preview-table-row" key={item.order_id + item.inventory_products?.name}><span>{index + 1}</span><span><strong>{item.inventory_products?.name || 'Product'}</strong><small>SKU: {item.inventory_products?.sku || 'Not set'}</small></span><span>{item.quantity}</span><span>{formatCurrency(item.unit_price)}</span><span>{formatCurrency(Number(item.unit_price) * Number(item.quantity))}</span></div>)}</div><div className="invoice-paper-totals"><b>Total <strong>{formatCurrency(invoice.total)}</strong></b></div><div className="invoice-paper-note"><span>Notes</span><p>{invoice.invoice_notes || '—'}</p></div><div className="invoice-paper-note"><span>Terms & Conditions</span><p>{invoice.invoice_terms || '—'}</p></div></article></div><footer className="invoice-modal-footer"><button type="button" className="inventory-modal-cancel" onClick={onClose}>Close</button><button type="button" className="inventory-modal-cancel" onClick={onPrint}>Print</button><button type="button" className="inventory-modal-submit" onClick={onDownload}>Download invoice</button></footer>
     </section>
-  </div>
+  </div>, document.body)
 }

@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { createPortal } from 'react-dom'
 import { X } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 
@@ -26,9 +27,9 @@ export default function StaffPayroll({ business, staff, payments, month, setMont
     else { onRecorded(data); setAmount(''); setNote('') }
     setSaving(false)
   }
-  return <div className="staff-modal-backdrop" onMouseDown={(event) => event.target === event.currentTarget && !saving && onClose()}><section className="staff-modal staff-payroll-modal" role="dialog" aria-modal="true" aria-label="Payroll overview">
+  return createPortal(<div className="staff-modal-backdrop" onMouseDown={(event) => event.target === event.currentTarget && !saving && onClose()}><section className="staff-modal staff-payroll-modal" role="dialog" aria-modal="true" aria-label="Payroll overview">
     <header><div><span className="staff-modal-eyebrow">Payroll</span><h2>Record payment</h2><p>Record payments against a payroll month.</p></div><button type="button" aria-label="Close" onClick={onClose}><X size={19} /></button></header>
     <div className="staff-payroll-body" data-lenis-prevent tabIndex={0}><label className="staff-payroll-month">Payroll month<input type="month" required value={month} onChange={(event) => setMonth(event.target.value)} /></label>
     {unavailable ? <p className="staff-error" role="alert">Payroll data is unavailable. {unavailable}</p> : <><form onSubmit={submit} className="staff-payroll-form"><label>Staff member<select required value={staffId} onChange={(event) => setStaffId(event.target.value)}><option value="">Select staff</option>{staff.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label><div className="staff-payroll-balance"><div><span>Monthly salary</span><strong>{money(member?.salary)}</strong></div><div><span>Paid</span><strong>{money(paid)}</strong></div><div><span>Remaining</span><strong>{money(remaining)}</strong></div><small>Balances use the current salary, including for past months.</small></div><div className="staff-payroll-fields"><label>Amount<input required type="number" min="0.01" step="0.01" value={amount} onChange={(event) => setAmount(event.target.value)} /></label><label>Payment date<input required type="date" value={paidAt} onChange={(event) => setPaidAt(event.target.value)} /></label><label>Method<select value={method} onChange={(event) => setMethod(event.target.value)}><option>Bank transfer</option><option>UPI</option><option>Cash</option><option>Other</option></select></label><label>Note (optional)<input value={note} onChange={(event) => setNote(event.target.value)} /></label></div>{error && <p className="staff-error" role="alert">{error}</p>}<button className="staff-add-button" type="submit" disabled={saving || !member || !month}>{saving ? 'Saving…' : 'Record payment'}</button></form></>}
-    </div><footer><button type="button" className="staff-secondary-button" onClick={onClose}>Close</button></footer></section></div>
+    </div><footer><button type="button" className="staff-secondary-button" onClick={onClose}>Close</button></footer></section></div>, document.body)
 }

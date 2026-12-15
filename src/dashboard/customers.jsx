@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation } from 'react-router-dom'
+import { createPortal } from 'react-dom'
 
 import { CalendarDays, Check, ChevronLeft, ChevronRight, CircleUserRound, Ellipsis, Mail, MapPin, Phone, Plus, Search, Trash2, Users, UserRoundPlus, UserRoundCheck, UserRoundX, X } from 'lucide-react'
 
@@ -229,6 +230,16 @@ export default function Customers() {
   const [activeTab, setActiveTab] = useState('Overview')
 
   const [selectedInvoice, setSelectedInvoice] = useState(null)
+  const customerDetailRef = useRef(null)
+  const [isPhoneLayout, setIsPhoneLayout] = useState(() => window.matchMedia('(max-width: 700px)').matches)
+
+  useEffect(() => {
+    const media = window.matchMedia('(max-width: 700px)')
+    const updateLayout = () => setIsPhoneLayout(media.matches)
+    updateLayout()
+    media.addEventListener('change', updateLayout)
+    return () => media.removeEventListener('change', updateLayout)
+  }, [])
 
   const [showInvoiceModal, setShowInvoiceModal] = useState(false)
 
@@ -363,6 +374,9 @@ export default function Customers() {
 
 
   const selectedCustomer = rows.find((row) => row.id === selectedId) || filteredRows[0] || null
+  useEffect(() => {
+    if (mobileDetailOpen && selectedCustomer && customerDetailRef.current) customerDetailRef.current.scrollTop = 0
+  }, [mobileDetailOpen, selectedCustomer?.id])
 
   const selectedOrders = selectedCustomer ? orders.filter((order) => order.customer_id === selectedCustomer.id) : []
 
@@ -796,7 +810,7 @@ export default function Customers() {
 
                 if (!customer) return null
 
-                return <div className="customer-action-menu customer-action-menu-fixed" style={actionMenuPosition} onClick={(event) => event.stopPropagation()}><button type="button" onClick={() => { setSelectedId(customer.id); setActiveTab('Overview'); setMobileDetailOpen(true); setActionMenuOpen(null); setActionMenuPosition(null) }}>View customer</button><button type="button" onClick={() => openEditCustomer(customer)}>Edit customer</button><button className="is-danger" type="button" onClick={() => { setActionMenuOpen(null); setActionMenuPosition(null); removeCustomer(customer.id) }}>Delete customer</button></div>
+                return createPortal(<div className="customer-action-menu customer-action-menu-fixed dashboard-action-menu-portal" style={actionMenuPosition} onClick={(event) => event.stopPropagation()}><button type="button" onClick={() => { setSelectedId(customer.id); setActiveTab('Overview'); setMobileDetailOpen(true); setActionMenuOpen(null); setActionMenuPosition(null) }}>View customer</button><button type="button" onClick={() => openEditCustomer(customer)}>Edit customer</button><button className="is-danger" type="button" onClick={() => { setActionMenuOpen(null); setActionMenuPosition(null); removeCustomer(customer.id) }}>Delete customer</button></div>, document.body)
 
               })()}
 
@@ -806,7 +820,7 @@ export default function Customers() {
 
 
 
-            <aside className={`customer-detail-panel${mobileDetailOpen ? ' is-mobile-open' : ''}`} data-lenis-prevent>
+            <aside key={`${selectedCustomer?.id || 'none'}-${mobileDetailOpen ? 'open' : 'closed'}`} ref={customerDetailRef} className={`customer-detail-panel${mobileDetailOpen && !isPhoneLayout ? ' is-mobile-open' : ''}`} data-lenis-prevent>
               <button className="customer-detail-back" type="button" onClick={() => setMobileDetailOpen(false)}><ChevronLeft size={18} /> Back to customers</button>
 
               {selectedCustomer ? <><div className="customer-detail-heading"><CustomerAvatar name={selectedCustomer.name} large /><div><h2>{selectedCustomer.name}</h2><span className="customer-status active">Active</span><p>Customer since {formatDate(selectedCustomer.became_customer_at || selectedCustomer.created_at)}</p></div><button className="customer-more-button" type="button" aria-label="Customer actions"><Ellipsis size={18} /></button></div>
@@ -836,6 +850,8 @@ export default function Customers() {
 
     </div>
 
+    {isPhoneLayout && mobileDetailOpen && createPortal(<CustomerMobileDetail customer={selectedCustomer} orders={selectedOrders} memberships={selectedMemberships} activeTab={activeTab} setActiveTab={setActiveTab} onClose={() => setMobileDetailOpen(false)} onOpenInvoice={openInvoice} onViewAll={() => setShowPurchaseHistory(true)} onCreateInvoice={() => setShowInvoiceModal(true)} />, document.body)}
+
     {showForm && <div className="customer-modal-backdrop" role="presentation"><form className="customer-modal" onSubmit={saveCustomer}><div className="customer-modal-header"><div><h2>{editingCustomer ? 'Edit customer' : 'Add customer'}</h2><p>{editingCustomer ? 'Update this customer profile.' : 'Create a new customer profile.'}</p></div><button type="button" className="customer-modal-close" onClick={() => { setShowForm(false); setEditingCustomer(null) }} aria-label="Close"><X size={18} /></button></div><div className="customer-modal-fields">{customerFields.map((field) => <label key={field.key}><span>{field.label}{field.required && ' *'}</span><input required={field.required} type={field.type} value={form[field.key]} onChange={(event) => setForm((current) => ({ ...current, [field.key]: event.target.value }))} /></label>)}</div><div className="customer-modal-actions"><button type="button" onClick={() => { setShowForm(false); setEditingCustomer(null) }}>Cancel</button><button type="submit" disabled={saving || !business}>{saving ? 'Saving...' : editingCustomer ? 'Save changes' : 'Add customer'}</button></div></form></div>}
 
     {selectedInvoice && <StoredInvoiceModal invoice={selectedInvoice} items={orderItems.filter((item) => item.order_id === selectedInvoice.id)} onClose={() => setSelectedInvoice(null)} onDownload={() => downloadStoredInvoice(selectedInvoice)} onPrint={() => printStoredInvoice(selectedInvoice)} business={business} />}
@@ -849,6 +865,21 @@ export default function Customers() {
 }
 
 
+
+function CustomerMobileDetail({ customer, orders, memberships, activeTab, setActiveTab, onClose, onOpenInvoice, onViewAll, onCreateInvoice }) {
+  if (!customer) return null
+  const spent = orders.reduce((total, order) => total + Number(order.total || 0), 0)
+
+  return <aside className="customer-detail-panel customer-detail-overlay is-mobile-open" data-lenis-prevent>
+    <button className="customer-detail-back" type="button" onClick={onClose}><ChevronLeft size={18} /> Back to customers</button>
+    <div className="customer-detail-heading"><CustomerAvatar name={customer.name} large /><div><h2>{customer.name}</h2><span className="customer-status active">Active</span><p>Customer since {formatDate(customer.became_customer_at || customer.created_at)}</p></div><button className="customer-more-button" type="button" aria-label="Customer actions"><Ellipsis size={18} /></button></div>
+    <div className="customer-tabs">{['Overview', 'Memberships', 'Notes'].map((tab) => <button className={activeTab === tab ? 'is-active' : ''} type="button" key={tab} onClick={() => setActiveTab(tab)}>{tab}</button>)}</div>
+    {activeTab === 'Overview' && <><div className="customer-contact-card"><p><Phone size={15} />{customer.phone || 'Phone not provided'}</p><p><Mail size={15} />{customer.email || 'Email not provided'}</p><p><MapPin size={15} />Location not provided</p><p><CalendarDays size={15} />Customer since {formatDate(customer.became_customer_at || customer.created_at)}</p></div><div className="customer-summary-grid"><div><strong>₹{spent.toLocaleString('en-IN')}</strong><span>Total Spent</span></div><div><strong>{orders.length}</strong><span>Total Orders</span></div><div><strong>{memberships.length}</strong><span>Memberships</span></div></div><div className="customer-purchases"><div className="customer-section-heading"><h3>Recent Purchases</h3><button type="button" onClick={onViewAll}>View all →</button></div>{orders.slice(0, 3).map((order) => <CustomerPurchaseRow key={order.id} order={order} onOpen={() => onOpenInvoice(order)} />)}{orders.length === 0 && <p className="customer-no-purchases">No purchase history yet.</p>}</div></>}
+    {activeTab === 'Memberships' && <div className="customer-tab-content"><h3>Memberships</h3>{memberships.length ? memberships.map((membership) => <p className="customer-purchase-row" key={membership.id}><span>{membership.name}<small>Next payment {formatDate(membership.next_payment_due_at, 'Not scheduled')}</small></span><strong>₹{Number(membership.monthly_fee || 0).toLocaleString('en-IN')}</strong><em>{membership.paid_monthly ? 'Paid' : 'Pending'}</em></p>) : <p className="customer-no-purchases">No memberships yet.</p>}</div>}
+    {activeTab === 'Notes' && <div className="customer-tab-content"><h3>Notes</h3><textarea className="customer-notes" placeholder="Add notes about this customer..." aria-label="Customer notes" /></div>}
+    <div className="customer-detail-actions"><button type="button" disabled={!customer.email} onClick={() => { window.location.href = `mailto:${customer.email}` }}><Mail size={15} /> Message</button><button type="button" onClick={onCreateInvoice}><Plus size={15} /> Create Invoice</button></div>
+  </aside>
+}
 
 function CustomerPurchaseRow({ order, onOpen }) {
 

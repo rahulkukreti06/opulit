@@ -96,6 +96,17 @@ export default function DashboardAlerts() {
       setDismissError('')
     } catch { setDismissError('Could not dismiss this alert. Please check browser storage.') }
   }
+  function dismissAllAlerts() {
+    const time = Date.now()
+    const next = Object.fromEntries(Object.entries(readDismissals(dismissKey)).filter(([, expiry]) => typeof expiry === 'number' && expiry > time))
+    alerts.forEach((alert) => { next[alert.id] = time + DISMISS_MS })
+    try {
+      localStorage.setItem(dismissKey, JSON.stringify(next))
+      setDismissed(next)
+      setNow(time)
+      setDismissError('')
+    } catch { setDismissError('Could not clear notifications. Please check browser storage.') }
+  }
   const visibleAlerts = alerts.filter((alert) => !(dismissed[alert.id] > now))
   useLayoutEffect(() => {
     if (!open) return undefined
@@ -125,7 +136,21 @@ export default function DashboardAlerts() {
   }, [open])
 
   return <div className="dashboard-alerts" ref={container}>
-    <button className={`dashboard-icon-button ${visibleAlerts.length ? 'has-notification' : ''}`} type="button" aria-label={visibleAlerts.length ? `Notifications, ${visibleAlerts.length} alerts` : 'Notifications'} aria-expanded={open} onClick={() => { if (!open) { setNow(Date.now()); loadAlerts() } setOpen(!open) }}><Bell size={20} strokeWidth={2} />{visibleAlerts.length > 0 && <span />}</button>
-    {open && <div className="dashboard-alerts-menu"><div className="dashboard-alerts-heading"><strong>Alerts</strong><span>{visibleAlerts.length > 0 ? `${visibleAlerts.length} need attention` : ''}</span></div><div className="dashboard-alerts-list">{dismissError && <p role="alert">{dismissError}</p>}{loading ? <p>Loading alerts…</p> : error ? <p>{error} <button className="dashboard-alerts-retry" type="button" onClick={loadAlerts}>Retry</button></p> : visibleAlerts.length ? visibleAlerts.map((alert) => <div className="dashboard-alert-row" key={alert.id}><button className="dashboard-alert-link" type="button" onClick={() => { setOpen(false); navigate(alert.path) }}><strong>{alert.title}</strong><small>{alert.detail}</small></button><button className="dashboard-alert-dismiss" type="button" aria-label={`Dismiss ${alert.title}: ${alert.detail} for 12 hours`} title="Dismiss for 12 hours" onClick={() => dismissAlert(alert.id)}><X size={16} aria-hidden="true" /></button></div>) : <p>No alerts right now.</p>}</div></div>}
+    <button className={`dashboard-icon-button ${visibleAlerts.length ? 'has-notification' : ''}`} type="button" aria-label={visibleAlerts.length ? `Notifications, ${visibleAlerts.length} alerts` : 'Notifications'} aria-expanded={open} aria-haspopup="dialog" onClick={() => { if (!open) { setNow(Date.now()); loadAlerts() } setOpen(!open) }}><Bell size={20} strokeWidth={2} />{visibleAlerts.length > 0 && <span />}</button>
+    {open && <section className="dashboard-alerts-menu" role="dialog" aria-label="Notifications">
+      <header className="dashboard-alerts-heading">
+        <div><strong>Notifications</strong><span>{loading ? 'Checking for updates…' : visibleAlerts.length ? `${visibleAlerts.length} ${visibleAlerts.length === 1 ? 'item needs' : 'items need'} attention` : 'You’re all caught up'}</span></div>
+        {visibleAlerts.length > 0 && <button className="dashboard-alerts-clear" type="button" onClick={dismissAllAlerts}>Clear all</button>}
+      </header>
+      <div className="dashboard-alerts-list">
+        {dismissError && <p className="dashboard-alerts-message" role="alert">{dismissError}</p>}
+        {loading ? <p className="dashboard-alerts-message">Loading alerts…</p> : error ? <p className="dashboard-alerts-message">{error} <button className="dashboard-alerts-retry" type="button" onClick={loadAlerts}>Retry</button></p> : visibleAlerts.length ? visibleAlerts.map((alert) => <div className="dashboard-alert-row" key={alert.id}>
+          <span className={`dashboard-alert-status ${alert.title === 'Out of stock' || alert.title === 'Overdue invoice' ? 'is-urgent' : ''}`} aria-hidden="true" />
+          <button className="dashboard-alert-link" type="button" onClick={() => { setOpen(false); navigate(alert.path) }}><strong>{alert.title}</strong><small>{alert.detail}</small></button>
+          <button className="dashboard-alert-dismiss" type="button" aria-label={`Dismiss ${alert.title}: ${alert.detail} for 12 hours`} title="Dismiss for 12 hours" onClick={() => dismissAlert(alert.id)}><X size={16} aria-hidden="true" /></button>
+        </div>) : <div className="dashboard-alerts-empty"><Bell size={20} strokeWidth={1.8} aria-hidden="true" /><strong>No new notifications</strong><span>Inventory and payment updates will appear here.</span></div>}
+      </div>
+      {visibleAlerts.length > 0 && <footer className="dashboard-alerts-footer">Dismissed notifications return after 12 hours.</footer>}
+    </section>}
   </div>
 }

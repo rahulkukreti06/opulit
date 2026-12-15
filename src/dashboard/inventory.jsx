@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useLocation } from "react-router-dom";
+import { createPortal } from "react-dom";
 import {
   AlertTriangle,
   Box,
@@ -1569,9 +1570,9 @@ function LowStockModal({ lowStockProducts, onClose }) {
 }
 
 function ActionMenu({ position, onEdit, onDelete }) {
-  return (
+  return createPortal(
     <div
-      className="inventory-action-menu inventory-action-menu-fixed"
+      className="inventory-action-menu inventory-action-menu-fixed dashboard-action-menu-portal"
       style={position}
       onMouseDown={(e) => e.stopPropagation()}
     >
@@ -1583,6 +1584,7 @@ function ActionMenu({ position, onEdit, onDelete }) {
         <Trash2 size={14} strokeWidth={2} />
         Delete
       </button>
-    </div>
+    </div>,
+    document.body,
   );
 }
