@@ -23,7 +23,14 @@ export default defineConfig({
         // Static build output only. There are intentionally no runtime API caches.
         globPatterns: ['**/*.{js,css,html,ico,png,svg,webp,avif,woff2}'],
         maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
-        cleanupOutdatedCaches: true, clientsClaim: false, skipWaiting: false,
+        cleanupOutdatedCaches: true,
+        // `skipWaiting` remains false: PwaProvider decides when it is safe to
+        // send SKIP_WAITING, after it has checked forms and payment activity.
+        // Once that safe activation happens, the replacement worker must claim
+        // the current client. Otherwise controllerchange never fires here and
+        // the old client continues serving its precached app shell indefinitely.
+        clientsClaim: true,
+        skipWaiting: false,
         navigateFallback: '/index.html', navigateFallbackDenylist: [/^\/api\//],
       },
       devOptions: { enabled: false },
