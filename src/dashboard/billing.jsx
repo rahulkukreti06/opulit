@@ -83,6 +83,7 @@ export default function Billing() {
   const [orderItems, setOrderItems] = useState(() => cached?.orderItems ?? [])
 
   const [selectedInvoice, setSelectedInvoice] = useState(null)
+  const [downloadInvoiceId, setDownloadInvoiceId] = useState('')
   const [paymentInvoice, setPaymentInvoice] = useState(null)
   const [paymentAmount, setPaymentAmount] = useState('')
   const [paymentError, setPaymentError] = useState('')
@@ -151,7 +152,7 @@ export default function Billing() {
 
     async function load() {
 
-      const { data: businesses, error: businessError } = await supabase.from('businesses').select('id').eq('owner_id', user.id).order('created_at', { ascending: true }).limit(1)
+      const { data: businesses, error: businessError } = await supabase.from('businesses').select('id, name').eq('owner_id', user.id).order('created_at', { ascending: true }).limit(1)
 
       if (businessError || !businesses?.[0]) {
 
@@ -470,27 +471,68 @@ export default function Billing() {
 
                 if (!order) return null
 
-                return createPortal(<div className="billing-action-menu billing-action-menu-fixed dashboard-action-menu-portal" style={actionMenuPosition} onClick={(event) => event.stopPropagation()}><button type="button" onClick={() => { setSelectedInvoice(order); setActionMenuOpen(null); setActionMenuPosition(null) }}>View Invoice</button><button type="button" onClick={() => { downloadStoredInvoice(order); setActionMenuOpen(null); setActionMenuPosition(null) }}>Download PDF</button>{Number(order.paid_amount || 0) < Number(order.total) && <button type="button" onClick={() => { setPaymentInvoice(order); setPaymentAmount(""); setPaymentError(""); setActionMenuOpen(null); setActionMenuPosition(null) }}>Record payment</button>}<button type="button" className="is-danger" onClick={() => { deleteInvoice(order.id) }}>Delete Invoice</button></div>, document.body)
+                return createPortal(<div className="billing-action-menu billing-action-menu-fixed dashboard-action-menu-portal" style={actionMenuPosition} onClick={(event) => event.stopPropagation()}><button type="button" onClick={() => { setSelectedInvoice(order); setActionMenuOpen(null); setActionMenuPosition(null) }}>View Invoice</button><button type="button" onClick={() => { setSelectedInvoice(order); setDownloadInvoiceId(order.id); setActionMenuOpen(null); setActionMenuPosition(null) }}>Download PDF</button>{Number(order.paid_amount || 0) < Number(order.total) && <button type="button" onClick={() => { setPaymentInvoice(order); setPaymentAmount(""); setPaymentError(""); setActionMenuOpen(null); setActionMenuPosition(null) }}>Record payment</button>}<button type="button" className="is-danger" onClick={() => { deleteInvoice(order.id) }}>Delete Invoice</button></div>, document.body)
 
-              })()}</div>{selectedInvoice && <StoredInvoiceModal invoice={selectedInvoice} items={getInvoiceItems(selectedInvoice.id)} onClose={() => setSelectedInvoice(null)} onDownload={() => downloadStoredInvoice(selectedInvoice)} business={business} />}{showInvoiceModal && business && <InvoiceModal business={business} initialCustomerId={preselectedCustomerId} onClose={() => { setShowInvoiceModal(false); setRefreshInvoices((value) => value + 1) }} />}{paymentInvoice && <div className="inventory-modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget && !paymentSaving) setPaymentInvoice(null) }}><section className="inventory-modal" role="dialog" aria-modal="true" aria-labelledby="record-payment-title"><form onSubmit={recordPayment}><header className="inventory-modal-header"><div><h2 id="record-payment-title">Record payment</h2><p>{paymentInvoice.customers?.name || "Walk-in customer"} · {paymentInvoice.invoice_number || "Invoice"}</p></div><button type="button" className="inventory-modal-close" aria-label="Close" disabled={paymentSaving} onClick={() => setPaymentInvoice(null)}><X size={18} /></button></header><div className="inventory-modal-body"><p>Invoice total: {formatCurrency(paymentInvoice.total)}<br />Already paid: {formatCurrency(paymentInvoice.paid_amount || 0)}<br /><strong>Balance due: {formatCurrency(Math.max(0, Number(paymentInvoice.total) - Number(paymentInvoice.paid_amount || 0)))}</strong></p><label className="inventory-modal-field"><span>Payment received</span><input type="number" min="0.01" step="0.01" required autoFocus value={paymentAmount} onChange={(event) => setPaymentAmount(event.target.value)} /></label>{paymentError && <p className="auth-error" role="alert">{paymentError}</p>}</div><footer className="inventory-modal-footer"><button type="button" className="inventory-modal-cancel" disabled={paymentSaving} onClick={() => setPaymentInvoice(null)}>Cancel</button><button type="submit" className="inventory-modal-submit" disabled={paymentSaving}>{paymentSaving ? "Saving..." : "Save payment"}</button></footer></form></section></div>}</main>
+              })()}</div>{selectedInvoice && <StoredInvoiceModal invoice={selectedInvoice} items={getInvoiceItems(selectedInvoice.id)} onClose={() => { setSelectedInvoice(null); setDownloadInvoiceId('') }} autoDownload={downloadInvoiceId === selectedInvoice.id} onDownloadComplete={() => setDownloadInvoiceId('')} business={business} />}{showInvoiceModal && business && <InvoiceModal business={business} initialCustomerId={preselectedCustomerId} onClose={() => { setShowInvoiceModal(false); setRefreshInvoices((value) => value + 1) }} />}{paymentInvoice && <div className="inventory-modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget && !paymentSaving) setPaymentInvoice(null) }}><section className="inventory-modal" role="dialog" aria-modal="true" aria-labelledby="record-payment-title"><form onSubmit={recordPayment}><header className="inventory-modal-header"><div><h2 id="record-payment-title">Record payment</h2><p>{paymentInvoice.customers?.name || "Walk-in customer"} · {paymentInvoice.invoice_number || "Invoice"}</p></div><button type="button" className="inventory-modal-close" aria-label="Close" disabled={paymentSaving} onClick={() => setPaymentInvoice(null)}><X size={18} /></button></header><div className="inventory-modal-body"><p>Invoice total: {formatCurrency(paymentInvoice.total)}<br />Already paid: {formatCurrency(paymentInvoice.paid_amount || 0)}<br /><strong>Balance due: {formatCurrency(Math.max(0, Number(paymentInvoice.total) - Number(paymentInvoice.paid_amount || 0)))}</strong></p><label className="inventory-modal-field"><span>Payment received</span><input type="number" min="0.01" step="0.01" required autoFocus value={paymentAmount} onChange={(event) => setPaymentAmount(event.target.value)} /></label>{paymentError && <p className="auth-error" role="alert">{paymentError}</p>}</div><footer className="inventory-modal-footer"><button type="button" className="inventory-modal-cancel" disabled={paymentSaving} onClick={() => setPaymentInvoice(null)}>Cancel</button><button type="submit" className="inventory-modal-submit" disabled={paymentSaving}>{paymentSaving ? "Saving..." : "Save payment"}</button></footer></form></section></div>}</main>
 
 }
 
 
 
-function StoredInvoiceModal({ invoice, items, onClose, onDownload, business }) {
+export function StoredInvoiceModal({ invoice, items, onClose, autoDownload, onDownloadComplete, business }) {
+  const invoicePaperRef = useRef(null)
+  const [downloading, setDownloading] = useState(false)
 
-  return <div className="dashboard-activity-backdrop" role="presentation" onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
+  async function downloadInvoice() {
+    if (!invoicePaperRef.current || downloading) return
+    setDownloading(true)
+    try {
+      await document.fonts.ready
+      const canvas = await html2canvas(invoicePaperRef.current, {
+        scale: 2,
+        backgroundColor: '#ffffff',
+        windowWidth: 1200,
+        onclone: (documentClone) => {
+          const paper = documentClone.querySelector('[data-invoice-export]')
+          Object.assign(paper.style, { width: '694px', maxWidth: 'none', boxSizing: 'border-box', border: 'none', boxShadow: 'none', borderRadius: '0' })
+        },
+      })
+      const pdf = new jsPDF({ unit: 'mm', format: 'a4' })
+      const margin = 12
+      const width = 210 - margin * 2
+      const pageHeight = 297 - margin * 2
+      const sliceHeight = Math.floor(canvas.width * pageHeight / width)
+      for (let offset = 0; offset < canvas.height; offset += sliceHeight) {
+        if (offset) pdf.addPage()
+        const height = Math.min(sliceHeight, canvas.height - offset)
+        const slice = document.createElement('canvas')
+        slice.width = canvas.width
+        slice.height = height
+        slice.getContext('2d').drawImage(canvas, 0, offset, canvas.width, height, 0, 0, canvas.width, height)
+        pdf.addImage(slice.toDataURL('image/png'), 'PNG', margin, margin, width, height * width / canvas.width)
+      }
+      pdf.save(`invoice-${invoice.invoice_number || invoice.id.slice(0, 6)}.pdf`)
+    } finally {
+      setDownloading(false)
+      onDownloadComplete?.()
+    }
+  }
+
+  useEffect(() => {
+    if (autoDownload) downloadInvoice()
+  }, [autoDownload])
+
+  return createPortal(<div className="dashboard-activity-backdrop invoice-detail-modal-portal" role="presentation" onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
 
     <section className="dashboard-activity-modal stored-invoice-modal" role="dialog" aria-modal="true" aria-labelledby="stored-invoice-title">
 
       <header className="invoice-preview-topbar"><div><h2 id="stored-invoice-title">Invoice {invoice.invoice_number || `#${invoice.id.slice(0, 6).toUpperCase()}`}</h2><p>Saved invoice</p></div><button type="button" className="dashboard-activity-modal-close" onClick={onClose} aria-label="Close invoice"><X size={17} /></button></header>
 
-      <div className="dashboard-activity-modal-body invoice-preview-body"><article className="invoice-paper"><div className="invoice-paper-brand"><div><h2>{business?.name || 'OPULIT'}</h2><strong>{business?.business_type || 'Business'}</strong></div><div className="invoice-paper-number"><strong>INVOICE</strong><span>#{invoice.invoice_number || invoice.id.slice(0, 6).toUpperCase()}</span></div></div><div className="invoice-bill-to"><span>Bill To</span><strong>{invoice.customers?.name || 'Walk-in customer'}</strong><small>{invoice.customers?.email || invoice.customers?.phone || 'No contact details'}</small></div><div className="invoice-preview-table"><div className="invoice-preview-table-head"><span>#</span><span>Product</span><span>Qty</span><span>Price</span><span>Total</span></div>{items.map((item, index) => <div className="invoice-preview-table-row" key={item.order_id + item.inventory_products?.name}><span>{index + 1}</span><span><strong>{item.inventory_products?.name || 'Product'}</strong><small>SKU: {item.inventory_products?.sku || 'Not set'}</small></span><span>{item.quantity}</span><span>{formatCurrency(item.unit_price)}</span><span>{formatCurrency(Number(item.unit_price) * Number(item.quantity))}</span></div>)}</div><div className="invoice-paper-totals"><b>Total <strong>{formatCurrency(invoice.total)}</strong></b><span>Paid <strong>{formatCurrency(invoice.paid_amount || 0)}</strong></span><span>Balance due <strong>{formatCurrency(Math.max(0, Number(invoice.total) - Number(invoice.paid_amount || 0)))}</strong></span></div><div className="invoice-paper-note"><span>Notes</span><p>{invoice.invoice_notes || '—'}</p></div><div className="invoice-paper-note"><span>Terms & Conditions</span><p>{invoice.invoice_terms || '—'}</p></div></article></div><footer className="invoice-modal-footer"><button type="button" className="inventory-modal-cancel" onClick={onClose}>Close</button><button type="button" className="inventory-modal-submit" onClick={onDownload}>Download invoice</button></footer>
+      <div className="dashboard-activity-modal-body invoice-preview-body"><article ref={invoicePaperRef} data-invoice-export className="invoice-paper"><div className="invoice-paper-brand"><div><h2>{business?.name || 'OPULIT'}</h2></div><div className="invoice-paper-number"><strong>INVOICE</strong><span>#{invoice.invoice_number || invoice.id.slice(0, 6).toUpperCase()}</span></div></div><div className="invoice-bill-to"><span>Bill To</span><strong>{invoice.customers?.name || 'Walk-in customer'}</strong><small>{invoice.customers?.email || invoice.customers?.phone || 'No contact details'}</small></div><div className="invoice-preview-table"><div className="invoice-preview-table-head"><span>#</span><span>Product</span><span>Qty</span><span>Price</span><span>Total</span></div>{items.map((item, index) => <div className="invoice-preview-table-row" key={item.order_id + item.inventory_products?.name}><span>{index + 1}</span><span><strong>{item.inventory_products?.name || 'Product'}</strong><small>SKU: {item.inventory_products?.sku || 'Not set'}</small></span><span>{item.quantity}</span><span>{formatCurrency(item.unit_price)}</span><span>{formatCurrency(Number(item.unit_price) * Number(item.quantity))}</span></div>)}</div><div className="invoice-paper-totals"><b>Total <strong>{formatCurrency(invoice.total)}</strong></b><span>Paid <strong>{formatCurrency(invoice.paid_amount || 0)}</strong></span><span>Balance due <strong>{formatCurrency(Math.max(0, Number(invoice.total) - Number(invoice.paid_amount || 0)))}</strong></span></div><div className="invoice-paper-note"><span>Notes</span><p>{invoice.invoice_notes || '—'}</p></div><div className="invoice-paper-note"><span>Terms & Conditions</span><p>{invoice.invoice_terms || '—'}</p></div></article></div><footer className="invoice-modal-footer"><button type="button" className="inventory-modal-cancel" onClick={onClose}>Close</button><button type="button" className="inventory-modal-submit" onClick={downloadInvoice} disabled={downloading}>{downloading ? 'Preparing PDF...' : 'Download invoice'}</button></footer>
 
     </section>
 
-  </div>
+  </div>, document.body)
 
 }
 
@@ -738,7 +780,7 @@ export function InvoiceModal({ business, initialCustomerId = '', onClose }) {
                 </div>
                 <button className="invoice-add-customer-submit" type="button" onClick={addCustomer} disabled={customerSaving}>{customerSaving ? 'Saving...' : 'Save Customer'}</button>
               </div>}
-              <label className="invoice-wide-field"><span>Customer *</span><select required value={customerId} onChange={(event) => setCustomerId(event.target.value)}><option value="">Select customer</option>{customers.map((customer) => <option value={customer.id} key={customer.id}>{customer.name}{customer.phone ? ` · ${customer.phone}` : ''}</option>)}</select></label>
+              <label className="invoice-wide-field"><span>Customer</span><select value={customerId} onChange={(event) => setCustomerId(event.target.value)}><option value="">Walk-in customer</option>{customers.map((customer) => <option value={customer.id} key={customer.id}>{customer.name}{customer.phone ? ` · ${customer.phone}` : ''}</option>)}</select></label>
               <div className="invoice-address"><span>Billing Address</span><strong>{selectedCustomer ? `${selectedCustomer.name}${selectedCustomer.email ? ` · ${selectedCustomer.email}` : ''}` : 'Walk-in customer'}</strong><small>{selectedCustomer?.phone || 'No address added'}</small></div>
             </InvoiceFormSection>
             <InvoiceFormSection number="2" title="Invoice Details">
@@ -778,7 +820,7 @@ export function InvoiceModal({ business, initialCustomerId = '', onClose }) {
         <div className="dashboard-activity-modal-body invoice-preview-body" data-lenis-prevent>
           {designOpen && <div className="invoice-design-editor"><div className="invoice-design-controls"><div><strong>Accent color</strong><span>Choose a color for the headings.</span></div><div className="invoice-design-colors">{[['Charcoal', '#171819'], ['Green', '#176b4b'], ['Blue', '#2455a4'], ['Plum', '#754477'], ['Terracotta', '#a34f32']].map(([name, color]) => <button key={color} type="button" aria-label={name} aria-pressed={invoiceAccent === color} onClick={() => setInvoiceAccent(color)} style={{ backgroundColor: color }} />)}</div></div><div className="invoice-design-fields"><label>Font<select value={designFont} onChange={(event) => setDesignFont(event.target.value)}><option value="helvetica">Modern</option><option value="times">Classic</option><option value="courier">Monospace</option></select></label><label>Business name<input maxLength={40} value={designText.businessName} onChange={(event) => setDesignText({ ...designText, businessName: event.target.value })} /></label><label>Invoice title<input maxLength={20} value={designText.title} onChange={(event) => setDesignText({ ...designText, title: event.target.value })} /></label><label>Notes<textarea maxLength={200} value={designText.notes} onChange={(event) => setDesignText({ ...designText, notes: event.target.value })} /></label><label>Terms &amp; conditions<textarea maxLength={400} value={designText.terms} onChange={(event) => setDesignText({ ...designText, terms: event.target.value })} /></label><p>These design edits apply to this preview and its PDF; saved invoice details remain unchanged.</p></div></div>}
           <article ref={invoicePaperRef} data-invoice-export className="invoice-paper" style={{ '--invoice-accent': invoiceAccent, fontFamily: designFont === 'times' ? 'Georgia, serif' : designFont === 'courier' ? 'monospace' : 'Arial, sans-serif' }}>
-            <div className="invoice-paper-brand"><div><h2>{designText.businessName || 'OPULIT'}</h2><strong>{business.business_type || 'Business'}</strong><small>{selectedCustomer?.email || 'Business invoice'}</small></div><div className="invoice-paper-number"><strong>{designText.title || 'INVOICE'}</strong><span>#{invoice.invoiceNumber}</span></div></div>
+            <div className="invoice-paper-brand"><div><h2>{designText.businessName || 'OPULIT'}</h2></div><div className="invoice-paper-number"><strong>{designText.title || 'INVOICE'}</strong><span>#{invoice.invoiceNumber}</span></div></div>
             <div className="invoice-paper-meta"><span><b>Invoice Date</b>{invoice.invoiceDate}</span><span><b>Due Date</b>{invoice.dueDate}</span><span><b>Payment Terms</b>{invoice.paymentTerms}</span></div>
             <div className="invoice-bill-to"><span>Bill To</span><strong>{invoice.customer?.name || 'Walk-in customer'}</strong><small>{invoice.customer?.email || invoice.customer?.phone || 'No contact details'}</small></div>
             <div className="invoice-preview-table"><div className="invoice-preview-table-head"><span>#</span><span>Product</span><span>Qty</span><span>Price (₹)</span><span>Total (₹)</span></div><div className="invoice-preview-table-row"><span>1</span><span><strong>{invoice.product.name}</strong><small>SKU: {invoice.product.sku || 'Not set'}</small></span><span>{invoice.quantity}</span><span>{Number(invoice.product.selling_price).toLocaleString('en-IN')}</span><span>{Number(invoice.order.total).toLocaleString('en-IN')}</span></div></div>

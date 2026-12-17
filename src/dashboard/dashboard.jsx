@@ -14,7 +14,7 @@ import DashboardFooter from './DashboardFooter'
 import FeatureComingSoonModal from './FeatureComingSoonModal'
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { jsPDF } from 'jspdf'
-import { InvoiceModal as BillingInvoiceModal } from './billing'
+import { InvoiceModal as BillingInvoiceModal, StoredInvoiceModal as BillingStoredInvoiceModal } from './billing'
 import '../../css/dashboard.css'
 
 const onboardingSteps = [
@@ -425,9 +425,7 @@ export default function Dashboard() {
   const openActivityInvoice = (item) => {
     if (item.invoiceId) {
       const order = orders.find((order) => order.id === item.invoiceId)
-      if (order) {
-        setSelectedInvoice(order)
-      }
+      if (order) setSelectedInvoice(order)
     }
   }
 
@@ -643,7 +641,7 @@ export default function Dashboard() {
           </div>
         </section>
       </div>, document.body)}
-      {selectedInvoice && <StoredInvoiceModal invoice={selectedInvoice} items={orderItems.filter((item) => item.order_id === selectedInvoice.id)} onClose={() => setSelectedInvoice(null)} onDownload={() => downloadStoredInvoice(selectedInvoice)} onPrint={() => printStoredInvoice(selectedInvoice)} business={businesses[0]} />}
+      {selectedInvoice && <BillingStoredInvoiceModal invoice={selectedInvoice} items={orderItems.filter((item) => item.order_id === selectedInvoice.id)} onClose={() => setSelectedInvoice(null)} autoDownload={false} onDownloadComplete={() => {}} business={businesses[0]} />}
     </div>}
   </main>
 }
