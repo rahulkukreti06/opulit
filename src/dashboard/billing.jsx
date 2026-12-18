@@ -1,7 +1,7 @@
 import { useEffect, useState, useMemo, useRef } from 'react'
 import { createPortal } from 'react-dom'
 
-import { ArrowDownToLine, ArrowUpRight, Bell, CalendarDays, CheckCircle2, ChevronLeft, ChevronRight, Copy, Ellipsis, Eye, FileText, Filter, IndianRupee, LayoutDashboard, Package, Pencil, Plus, Repeat2, Search, Settings2, Sparkles, Trash2, UserRound, X } from 'lucide-react'
+import { Archive, ArchiveRestore, Check, ArrowDownToLine, ArrowUpRight, Bell, CalendarDays, CheckCircle2, ChevronLeft, ChevronRight, Copy, Ellipsis, Eye, FileText, Filter, IndianRupee, LayoutDashboard, Package, Pencil, Plus, Repeat2, Search, Settings2, Sparkles, Trash2, UserRound, X } from 'lucide-react'
 
 import { jsPDF } from 'jspdf'
 import html2canvas from 'html2canvas'
@@ -14,6 +14,7 @@ import { useAuth } from '../context/useAuth'
 import { useEntitlements } from '../hooks/useEntitlements'
 
 import { supabase } from '../lib/supabase'
+import { matchesInvoiceFilter, updateInvoiceArchive } from '../lib/invoiceArchive'
 import { getInvoiceDisplayStatus } from '../lib/invoiceStatus'
 
 import DashboardSidebar from './DashboardSidebar'
@@ -103,6 +104,8 @@ export default function Billing() {
   const [query, setQuery] = useState(() => new URLSearchParams(window.location.search).get('search') || '')
   useEffect(() => { setQuery(new URLSearchParams(location.search).get('search') || '') }, [location.search])
 
+  const [checkedIds, setCheckedIds] = useState([])
+  const [archiveSaving, setArchiveSaving] = useState(false)
   const [statusFilter, setStatusFilter] = useState('')
 
   const [sortOrder, setSortOrder] = useState('latest')
@@ -164,7 +167,7 @@ export default function Billing() {
 
       const current = businesses[0]
 
-      const ordersResult = await supabase.from('sales_orders').select('id, customer_id, total, subtotal, paid_amount, payment_status, sold_at, invoice_number, invoice_date, due_date, payment_terms, discount_amount, invoice_notes, invoice_terms, customers(name, email, phone)').eq('business_id', current.id).order('sold_at', { ascending: false })
+      const ordersResult = await supabase.from('sales_orders').select('id, archived_at, customer_id, total, subtotal, paid_amount, payment_status, sold_at, invoice_number, invoice_date, due_date, payment_terms, discount_amount, invoice_notes, invoice_terms, customers(name, email, phone)').eq('business_id', current.id).order('sold_at', { ascending: false })
 
       const orderIds = (ordersResult.data || []).map((order) => order.id)
 
@@ -292,7 +295,7 @@ export default function Billing() {
 
       const matchesQuery = !normalized || [order.invoice_number, order.customers?.name, order.customers?.email, order.customers?.phone].some((value) => String(value || '').toLowerCase().includes(normalized))
 
-      const matchesStatus = !statusFilter || getInvoiceDisplayStatus(order, new Date(statusClock)) === statusFilter
+      const matchesStatus = matchesInvoiceFilter(order, statusFilter, new Date(statusClock))
 
       return matchesQuery && matchesStatus
 
@@ -423,24 +426,36 @@ export default function Billing() {
     setPaymentInvoice(null)
   }
 
-  async function deleteInvoice(orderId) {
+  const restoring = statusFilter === 'archived'
+  const selectableIds = paginatedOrders.filter(order => Boolean(order.archived_at) === restoring).map(order => order.id)
+  const selectedIds = orders.filter(order => Boolean(order.archived_at) === restoring && checkedIds.includes(order.id)).map(order => order.id)
+  const selectPage = (
+    <input type="checkbox" aria-label="Select all invoices on this page"
+      disabled={archiveSaving || !selectableIds.length}
+      checked={selectableIds.length > 0 && selectableIds.every(id => checkedIds.includes(id))}
+      onChange={event => setCheckedIds(event.target.checked
+        ? [...new Set([...checkedIds, ...selectableIds])]
+        : checkedIds.filter(id => !selectableIds.includes(id)))} />
+  )
 
+  async function changeArchive(ids, archive) {
+    if (!ids.length || archiveSaving) return
+    setActionMenuOpen(null)
+    setActionMenuPosition(null)
+    setArchiveSaving(true)
     setError('')
-
-    const { error: deleteError } = await supabase.from('sales_orders').delete().eq('id', orderId)
-
-    if (deleteError) setError(deleteError.message)
-
-    else {
-
-      setOrders((current) => current.filter((order) => order.id !== orderId))
-
-      setActionMenuOpen(null)
-
-      setActionMenuPosition(null)
-
+    try {
+      const changes = await updateInvoiceArchive(supabase, business.id, ids, archive)
+      setOrders(current => current.map(order => changes.has(order.id)
+        ? { ...order, archived_at: changes.get(order.id) }
+        : order))
+      setCheckedIds(current => current.filter(id => !changes.has(id)))
+      if (changes.size !== ids.length) setError('Some invoices could not be updated. Refresh and try again.')
+    } catch (err) {
+      setError(err.message || 'Could not update invoices.')
+    } finally {
+      setArchiveSaving(false)
     }
-
   }
 
   function renderRevenueTooltip({ active, payload, label }) {
@@ -461,7 +476,25 @@ export default function Billing() {
 
       {error && <p className="auth-error management-error" role="alert">{error}</p>}
 
-      <section className="management-table-wrap billing-invoices"><div className="billing-filter-row"><div className="billing-filter-heading"><h2>All Invoices ({filteredOrders.length})</h2><p>Track and manage all your invoices.</p></div><div className="billing-filter-controls"><label className="billing-list-search"><Search size={16} /><input type="search" value={query} onChange={(event) => { setQuery(event.target.value); setCurrentPage(1) }} placeholder="Search invoices..." aria-label="Search invoices" /></label><select value={statusFilter} onChange={(event) => { setStatusFilter(event.target.value); setCurrentPage(1) }} aria-label="Filter by status"><option value="">All Bills</option><option value="paid">Paid</option><option value="partial">Pending</option><option value="unpaid">Unpaid</option><option value="overdue">Overdue</option></select><select value={sortOrder} onChange={(event) => { setSortOrder(event.target.value); setCurrentPage(1) }} aria-label="Sort invoices"><option value="latest">Latest</option><option value="oldest">Oldest</option><option value="amount">Highest Amount</option></select></div></div><table className="management-table"><thead><tr><th>Invoice</th><th>Customer</th><th>Date</th><th>Amount</th><th>Status</th><th>Actions</th></tr></thead><tbody>{loading ? <tr><td colSpan="6">Loading...</td></tr> : orders.length === 0 ? <tr><td className="management-empty" colSpan="6">No sales recorded yet.</td></tr> : paginatedOrders.map((order) => <tr key={order.id}><td><strong>{order.invoice_number || `INV-${order.id.slice(0, 4).toUpperCase()}`}</strong></td><td><span className="billing-customer-cell"><span className="billing-customer-avatar">{(order.customers?.name || 'W').charAt(0)}</span><span>{order.customers?.name || 'Walk-in customer'}<small>{getInvoiceItems(order.id).length} items</small></span></span></td><td>{new Date(order.invoice_date || order.sold_at).toLocaleDateString()}</td><td><strong>{formatCurrency(order.total)}</strong></td><td><span className={`billing-payment-status ${getInvoiceDisplayStatus(order, statusAt)}`}>{getInvoiceDisplayStatus(order, statusAt)}</span></td><td className="billing-actions-cell"><button type="button" className="billing-more-button" onClick={(event) => toggleActionMenu(event, order.id)} aria-label="View invoice actions"><Ellipsis size={17} /></button></td></tr>)}</tbody></table><div className="billing-table-footer"><span>Showing {orders.length === 0 ? 0 : (activePage - 1) * INVOICES_PER_PAGE + 1}–{Math.min(activePage * INVOICES_PER_PAGE, orders.length)} of {orders.length} invoices</span><div className="inventory-pagination"><button type="button" onClick={() => setCurrentPage((page) => page - 1)} disabled={activePage === 1} aria-label="Previous page"><ChevronLeft size={16} /></button>{Array.from({ length: totalPages }, (_, index) => index + 1).map((page) => <button type="button" className={activePage === page ? 'is-active' : ''} onClick={() => setCurrentPage(page)} key={page}>{page}</button>)}<button type="button" onClick={() => setCurrentPage((page) => page + 1)} disabled={activePage === totalPages} aria-label="Next page"><ChevronRight size={16} /></button></div></div></section>
+      <section className="management-table-wrap billing-invoices"><div className="billing-filter-row"><div className="billing-filter-heading"><div><h2>{restoring ? 'Archived Invoices' : 'Invoices'} ({filteredOrders.length})</h2><p>{restoring ? 'Restore invoices to the active list.' : statusFilter ? 'Includes archived invoices.' : 'Track and manage your active invoices.'}</p></div>
+          {selectedIds.length > 0 && <div className="customer-bulk-actions">
+            <span><b><Check size={11} /></b>{selectedIds.length} invoice{selectedIds.length === 1 ? '' : 's'} selected</span>
+            <button type="button" disabled={archiveSaving} onClick={() => changeArchive(selectedIds, !restoring)}>
+              {restoring ? <><ArchiveRestore size={13} /> Restore</> : <><Archive size={13} /> Archive</>}
+            </button>
+          </div>}
+        </div>
+        <div className="billing-filter-controls"><label className="billing-list-search"><Search size={16} /><input type="search" value={query} onChange={(event) => { setQuery(event.target.value); setCurrentPage(1) }} placeholder="Search invoices..." aria-label="Search invoices" /></label><select value={statusFilter} onChange={(event) => { if ((event.target.value === "archived") !== restoring) setCheckedIds([]); setStatusFilter(event.target.value); setCurrentPage(1) }} aria-label="Filter by status"><option value="">Active</option><option value="archived">Archived</option><option value="paid">Paid</option><option value="partial">Pending</option><option value="unpaid">Unpaid</option><option value="overdue">Overdue</option></select><select value={sortOrder} onChange={(event) => { setSortOrder(event.target.value); setCurrentPage(1) }} aria-label="Sort invoices"><option value="latest">Latest</option><option value="oldest">Oldest</option><option value="amount">Highest Amount</option></select></div>
+        <label className="billing-mobile-select">{selectPage} Select all on this page</label>
+      </div>
+      <table className="management-table"><thead><tr><th className="billing-checkbox">{selectPage}</th><th>Invoice</th><th>Customer</th><th>Date</th><th>Amount</th><th>Status</th><th>Actions</th></tr></thead><tbody>{loading ? <tr><td colSpan="7">Loading...</td></tr> : filteredOrders.length === 0 ? <tr><td className="management-empty" colSpan="7">No matching invoices.</td></tr> : paginatedOrders.map((order) => <tr key={order.id}><td className="billing-checkbox">
+        {selectableIds.includes(order.id) && <input type="checkbox"
+          aria-label={'Select invoice ' + (order.invoice_number || order.id)} disabled={archiveSaving}
+          checked={selectedIds.includes(order.id)}
+          onChange={event => setCheckedIds(event.target.checked ? [...selectedIds, order.id] : selectedIds.filter(id => id !== order.id))} />}
+      </td><td>
+        {order.archived_at && !restoring && <small>Archived </small>}
+        <strong>{order.invoice_number || `INV-${order.id.slice(0, 4).toUpperCase()}`}</strong></td><td><span className="billing-customer-cell"><span className="billing-customer-avatar">{(order.customers?.name || 'W').charAt(0)}</span><span>{order.customers?.name || 'Walk-in customer'}<small>{getInvoiceItems(order.id).length} items</small></span></span></td><td>{new Date(order.invoice_date || order.sold_at).toLocaleDateString()}</td><td><strong>{formatCurrency(order.total)}</strong></td><td><span className={`billing-payment-status ${getInvoiceDisplayStatus(order, statusAt)}`}>{getInvoiceDisplayStatus(order, statusAt)}</span></td><td className="billing-actions-cell"><button type="button" className="billing-more-button" onClick={(event) => toggleActionMenu(event, order.id)} aria-label="View invoice actions"><Ellipsis size={17} /></button></td></tr>)}</tbody></table><div className="billing-table-footer"><span>Showing {filteredOrders.length ? (activePage - 1) * INVOICES_PER_PAGE + 1 : 0}&ndash;{Math.min(activePage * INVOICES_PER_PAGE, filteredOrders.length)} of {filteredOrders.length} invoices</span><div className="inventory-pagination"><button type="button" onClick={() => { setCurrentPage(activePage - 1) }} disabled={activePage === 1} aria-label="Previous page"><ChevronLeft size={16} /></button>{Array.from({ length: totalPages }, (_, index) => index + 1).map((page) => <button type="button" className={activePage === page ? 'is-active' : ''} onClick={() => { setCurrentPage(page) }} key={page}>{page}</button>)}<button type="button" onClick={() => { setCurrentPage(activePage + 1) }} disabled={activePage === totalPages} aria-label="Next page"><ChevronRight size={16} /></button></div></div></section>
 
     </div><aside className="billing-reference-aside"><section className="billing-reference-card billing-revenue-card"><div className="billing-aside-card-heading"><h3>Revenue overview</h3><select className="billing-revenue-range" aria-label="Revenue time range" value={revenueMonths} onChange={(event) => setRevenueMonths(Number(event.target.value))}>{[3, 6, 12, 24].map((months) => <option key={months} value={months}>{months} months</option>)}</select></div><strong>{formatCurrency(revenueOverview.total)}</strong><span className="billing-revenue-change">{revenueOverview.change === null ? "No revenue in previous period" : `${revenueOverview.change >= 0 ? "↑" : "↓"} ${Math.abs(revenueOverview.change).toFixed(0)}% vs previous ${revenueMonths} months`}</span><div className="billing-recharts-wrap"><ResponsiveContainer width="100%" height="100%"><AreaChart data={revenueOverview.data} margin={{ top: 10, right: 4, bottom: 0, left: -20 }}><defs><linearGradient id="billing-revenue-fill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#10a466" stopOpacity={0.2} /><stop offset="100%" stopColor="#10a466" stopOpacity={0.01} /></linearGradient></defs><CartesianGrid vertical={false} stroke="#f0eeeb" /><XAxis dataKey="month" tickLine={false} axisLine={false} tickMargin={8} tick={{ fill: '#858b86', fontSize: 9 }} /><YAxis tickLine={false} axisLine={false} tick={{ fill: '#858b86', fontSize: 9 }} tickFormatter={(value) => value >= 1000 ? `₹${Math.round(value / 1000)}K` : `₹${Math.round(value)}`} width={38} /><Tooltip content={renderRevenueTooltip} cursor={{ stroke: '#c9c6c2', strokeDasharray: '3 3' }} /><Area type="monotone" dataKey="revenue" stroke="#10a466" strokeWidth={2.5} fill="url(#billing-revenue-fill)" dot={false} activeDot={{ r: 5, fill: '#10a466', stroke: '#fff', strokeWidth: 2 }} /></AreaChart></ResponsiveContainer></div></section><section className="billing-reference-card billing-payment-card"><h3>Payment status</h3><div className={`billing-donut ${orders.length ? "" : "is-empty"}`} style={{ '--paid': `${orders.length ? (paidOrders / orders.length) * 100 : 0}%`, '--pending': `${orders.length ? ((paidOrders + pendingOrders) / orders.length) * 100 : 0}%`, '--unpaid': `${orders.length ? ((paidOrders + pendingOrders + unpaidOrders) / orders.length) * 100 : 0}%` }}><strong>{orders.length}<small>Invoices</small></strong></div><ul><li><b className="paid-dot" />Paid <span>{paidOrders}</span></li><li><b className="pending-dot" />Pending <span>{pendingOrders}</span></li><li><b className="unpaid-dot" />Unpaid <span>{unpaidOrders}</span></li><li><b className="overdue-dot" />Overdue <span>{overdueOrders}</span></li></ul></section><section className="billing-reference-card billing-growth-card"><span className="billing-growth-icon" aria-hidden="true"><Sparkles size={19} strokeWidth={2} /></span><div className="billing-growth-copy"><strong>Keep growing!</strong><p>Unlock more features for your business.</p><button type="button" onClick={() => navigate('/pricing')}>Explore pricing <ArrowUpRight size={14} /></button></div></section></aside></div>
 
@@ -471,7 +504,7 @@ export default function Billing() {
 
                 if (!order) return null
 
-                return createPortal(<div className="billing-action-menu billing-action-menu-fixed dashboard-action-menu-portal" style={actionMenuPosition} onClick={(event) => event.stopPropagation()}><button type="button" onClick={() => { setSelectedInvoice(order); setActionMenuOpen(null); setActionMenuPosition(null) }}>View Invoice</button><button type="button" onClick={() => { setSelectedInvoice(order); setDownloadInvoiceId(order.id); setActionMenuOpen(null); setActionMenuPosition(null) }}>Download PDF</button>{Number(order.paid_amount || 0) < Number(order.total) && <button type="button" onClick={() => { setPaymentInvoice(order); setPaymentAmount(""); setPaymentError(""); setActionMenuOpen(null); setActionMenuPosition(null) }}>Record payment</button>}<button type="button" className="is-danger" onClick={() => { deleteInvoice(order.id) }}>Delete Invoice</button></div>, document.body)
+                return createPortal(<div className="billing-action-menu billing-action-menu-fixed dashboard-action-menu-portal" style={actionMenuPosition} onClick={(event) => event.stopPropagation()}><button type="button" onClick={() => { setSelectedInvoice(order); setActionMenuOpen(null); setActionMenuPosition(null) }}>View Invoice</button><button type="button" onClick={() => { setSelectedInvoice(order); setDownloadInvoiceId(order.id); setActionMenuOpen(null); setActionMenuPosition(null) }}>Download PDF</button>{Number(order.paid_amount || 0) < Number(order.total) && <button type="button" onClick={() => { setPaymentInvoice(order); setPaymentAmount(""); setPaymentError(""); setActionMenuOpen(null); setActionMenuPosition(null) }}>Record payment</button>}<button type="button" disabled={archiveSaving} onClick={() => changeArchive([order.id], !order.archived_at)}>{order.archived_at ? "Restore Invoice" : "Archive Invoice"}</button></div>, document.body)
 
               })()}</div>{selectedInvoice && <StoredInvoiceModal invoice={selectedInvoice} items={getInvoiceItems(selectedInvoice.id)} onClose={() => { setSelectedInvoice(null); setDownloadInvoiceId('') }} autoDownload={downloadInvoiceId === selectedInvoice.id} onDownloadComplete={() => setDownloadInvoiceId('')} business={business} />}{showInvoiceModal && business && <InvoiceModal business={business} initialCustomerId={preselectedCustomerId} onClose={() => { setShowInvoiceModal(false); setRefreshInvoices((value) => value + 1) }} />}{paymentInvoice && <div className="inventory-modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget && !paymentSaving) setPaymentInvoice(null) }}><section className="inventory-modal" role="dialog" aria-modal="true" aria-labelledby="record-payment-title"><form onSubmit={recordPayment}><header className="inventory-modal-header"><div><h2 id="record-payment-title">Record payment</h2><p>{paymentInvoice.customers?.name || "Walk-in customer"} · {paymentInvoice.invoice_number || "Invoice"}</p></div><button type="button" className="inventory-modal-close" aria-label="Close" disabled={paymentSaving} onClick={() => setPaymentInvoice(null)}><X size={18} /></button></header><div className="inventory-modal-body"><p>Invoice total: {formatCurrency(paymentInvoice.total)}<br />Already paid: {formatCurrency(paymentInvoice.paid_amount || 0)}<br /><strong>Balance due: {formatCurrency(Math.max(0, Number(paymentInvoice.total) - Number(paymentInvoice.paid_amount || 0)))}</strong></p><label className="inventory-modal-field"><span>Payment received</span><input type="number" min="0.01" step="0.01" required autoFocus value={paymentAmount} onChange={(event) => setPaymentAmount(event.target.value)} /></label>{paymentError && <p className="auth-error" role="alert">{paymentError}</p>}</div><footer className="inventory-modal-footer"><button type="button" className="inventory-modal-cancel" disabled={paymentSaving} onClick={() => setPaymentInvoice(null)}>Cancel</button><button type="submit" className="inventory-modal-submit" disabled={paymentSaving}>{paymentSaving ? "Saving..." : "Save payment"}</button></footer></form></section></div>}</main>
 
@@ -725,17 +758,18 @@ export function InvoiceModal({ business, initialCustomerId = '', onClose }) {
     } catch { setError('Could not prepare the invoice for printing. Please try again.') }
   }
 
-  async function discardInvoice() {
-    if (!invoice || saving || !window.confirm('Discard this invoice and return its items to stock?')) return
+  async function archiveInvoice() {
+    if (!invoice || saving) return
     setSaving(true)
     setError('')
-    const { error: discardError } = await supabase.rpc('discard_invoice', { p_business_id: business.id, p_order_id: invoice.order.id })
-    if (discardError) {
-      setError(discardError?.message || 'The invoice could not be discarded.')
+    try {
+      const changes = await updateInvoiceArchive(supabase, business.id, [invoice.order.id], true)
+      if (!changes.size) throw new Error('Could not archive invoice.')
+      onClose()
+    } catch (err) {
+      setError(err.message || 'Could not archive invoice.')
       setSaving(false)
-      return
     }
-    onClose()
   }
 
   async function shareInvoice() {
@@ -832,7 +866,7 @@ export function InvoiceModal({ business, initialCustomerId = '', onClose }) {
         {(error || entitlements.error) && <p className="auth-error" role="alert">{error || `Could not verify invoice-sharing access: ${entitlements.error}`}</p>}
         {shareOptionsOpen && <div className="invoice-share-options" role="region" aria-label="Share invoice options"><div><strong>Share invoice</strong><p>Download the PDF, then attach it to your message.</p></div><div className="invoice-share-buttons"><button type="button" onClick={downloadInvoice}>Download PDF</button>{entitlements.hasFeature('whatsapp_billing') && invoice.customer?.phone && <a href={`https://wa.me/${invoice.customer.phone.replace(/\D/g, '')}?text=${encodeURIComponent(`Hi ${invoice.customer.name || ''}, here is invoice #${invoice.invoiceNumber} from ${business.name}.`)}`} target="_blank" rel="noreferrer">WhatsApp</a>}{entitlements.hasFeature('email_billing') && invoice.customer?.email && <a href={`mailto:${invoice.customer.email}?subject=${encodeURIComponent(`Invoice #${invoice.invoiceNumber}`)}&body=${encodeURIComponent(`Please find invoice #${invoice.invoiceNumber} attached.`)}`}>Email</a>}<button type="button" onClick={() => setShareOptionsOpen(false)}>Close</button></div></div>}
         {!entitlements.loading && !entitlements.error && !entitlements.hasFeature('whatsapp_billing') && !entitlements.hasFeature('email_billing') && <p className="auth-error" role="status">Invoice sharing is not included in this business plan.</p>}
-        <footer className="invoice-modal-footer"><button type="button" className="invoice-discard-button" onClick={discardInvoice} disabled={saving}>{saving ? 'Discarding...' : 'Discard'}</button><button type="button" className="inventory-modal-cancel" onClick={onClose}>Done</button><button type="button" className="inventory-modal-cancel" onClick={printInvoice}>Print</button><button type="button" className="inventory-modal-cancel" onClick={downloadInvoice}>Save as PDF</button><button type="button" className="inventory-modal-submit" onClick={shareInvoice} disabled={entitlements.loading || (!entitlements.hasFeature('whatsapp_billing') && !entitlements.hasFeature('email_billing'))}>Send Invoice</button></footer>
+        <footer className="invoice-modal-footer"><button type="button" className="invoice-archive-button" onClick={archiveInvoice} disabled={saving}>{saving ? "Archiving..." : "Archive"}</button><button type="button" className="inventory-modal-cancel" onClick={onClose}>Done</button><button type="button" className="inventory-modal-cancel" onClick={printInvoice}>Print</button><button type="button" className="inventory-modal-cancel" onClick={downloadInvoice}>Save as PDF</button><button type="button" className="inventory-modal-submit" onClick={shareInvoice} disabled={entitlements.loading || (!entitlements.hasFeature('whatsapp_billing') && !entitlements.hasFeature('email_billing'))}>Send Invoice</button></footer>
       </>}
     </section>
   </div>, document.body)
