@@ -1,9 +1,11 @@
 import { useEffect, useState, useMemo, useRef } from 'react'
 import { createPortal } from 'react-dom'
 
-import { Archive, ArchiveRestore, Check, ArrowDownToLine, ArrowUpRight, Bell, CalendarDays, CheckCircle2, ChevronLeft, ChevronRight, Copy, Ellipsis, Eye, FileText, Filter, IndianRupee, LayoutDashboard, Package, Pencil, Plus, Repeat2, Search, Settings2, Sparkles, Trash2, UserRound, X } from 'lucide-react'
+import { Archive, ArchiveRestore, Check, ArrowUpRight, CalendarDays, CheckCircle2, ChevronLeft, ChevronRight, Ellipsis, FileText, IndianRupee, Package, Plus, Search, Sparkles, X } from 'lucide-react'
 
 import { jsPDF } from 'jspdf'
+import { localDate } from '../lib/localDate'
+import InvoiceReceipt from './InvoiceReceipt'
 import html2canvas from 'html2canvas'
 
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
@@ -155,7 +157,7 @@ export default function Billing() {
 
     async function load() {
 
-      const { data: businesses, error: businessError } = await supabase.from('businesses').select('id, name').eq('owner_id', user.id).order('created_at', { ascending: true }).limit(1)
+      const { data: businesses, error: businessError } = await supabase.from('businesses').select('*').eq('owner_id', user.id).order('created_at', { ascending: true }).limit(1)
 
       if (businessError || !businesses?.[0]) {
 
@@ -167,7 +169,7 @@ export default function Billing() {
 
       const current = businesses[0]
 
-      const ordersResult = await supabase.from('sales_orders').select('id, archived_at, customer_id, total, subtotal, paid_amount, payment_status, sold_at, invoice_number, invoice_date, due_date, payment_terms, discount_amount, invoice_notes, invoice_terms, customers(name, email, phone)').eq('business_id', current.id).order('sold_at', { ascending: false })
+      const ordersResult = await supabase.from('sales_orders').select('id, archived_at, customer_id, total, subtotal, paid_amount, payment_status, sold_at, invoice_number, invoice_date, due_date, payment_terms, discount_amount, invoice_notes, invoice_terms, customers(name, email, phone)').eq('business_id', current.id).eq('status', 'completed').order('sold_at', { ascending: false })
 
       const orderIds = (ordersResult.data || []).map((order) => order.id)
 
@@ -333,42 +335,6 @@ export default function Billing() {
 
 
 
-  function downloadStoredInvoice(invoice) {
-
-    const pdf = new jsPDF()
-
-    pdf.setFontSize(22); pdf.setFont(undefined, 'bold'); pdf.text(business.name || 'OPULIT', 20, 25)
-
-    pdf.setFontSize(18); pdf.text('INVOICE', 145, 25)
-
-    pdf.setFontSize(10); pdf.setFont(undefined, 'normal'); pdf.text(`#${invoice.invoice_number}`, 145, 32)
-
-    pdf.text(`Invoice date: ${invoice.invoice_date || new Date(invoice.sold_at).toLocaleDateString()}`, 20, 48)
-
-    pdf.text(`Due date: ${invoice.due_date || '—'}`, 20, 55)
-
-    pdf.text(`Bill to: ${invoice.customers?.name || 'Walk-in customer'}`, 20, 70)
-
-    let y = 90
-
-    getInvoiceItems(invoice.id).forEach((item) => {
-
-      pdf.text(`${item.inventory_products?.name || 'Product'} x ${item.quantity}`, 20, y)
-
-      pdf.text(`Rs. ${(Number(item.unit_price) * Number(item.quantity)).toLocaleString('en-IN')}`, 150, y)
-
-      y += 10
-
-    })
-
-    pdf.setFont(undefined, 'bold'); pdf.text(`Total: Rs. ${Number(invoice.total).toLocaleString('en-IN')}`, 130, y + 12)
-
-    pdf.save(`invoice-${invoice.invoice_number || invoice.id.slice(0, 6)}.pdf`)
-
-  }
-
-
-
   function toggleActionMenu(event, orderId) {
 
     event.stopPropagation()
@@ -416,7 +382,7 @@ export default function Billing() {
     setPaymentSaving(true)
     setPaymentError('')
     const newPaid = (paidCents + amountCents) / 100
-    const { data, error: updateError } = await supabase.from('sales_orders').update({ paid_amount: newPaid, payment_status: paidCents + amountCents === totalCents ? 'paid' : 'partial' }).eq('id', paymentInvoice.id).eq('business_id', business.id).eq('paid_amount', paymentInvoice.paid_amount || 0).select('id, paid_amount, payment_status').maybeSingle()
+    const { data, error: updateError } = await supabase.from('sales_orders').update({ paid_amount: newPaid, payment_status: paidCents + amountCents === totalCents ? 'paid' : 'partial' }).eq('id', paymentInvoice.id).eq('status', 'completed').eq('business_id', business.id).eq('paid_amount', paymentInvoice.paid_amount || 0).select('id, paid_amount, payment_status').maybeSingle()
     setPaymentSaving(false)
     if (updateError || !data) {
       setPaymentError(updateError?.message || 'This invoice changed. Close and reopen it before recording the payment.')
@@ -512,39 +478,56 @@ export default function Billing() {
 
 
 
+async function receiptPdf(paper) {
+  if (!paper) throw new Error('Invoice preview is unavailable.')
+  await document.fonts.ready
+  const canvas = await html2canvas(paper, {
+    scale: 3, useCORS: true, backgroundColor: '#ffffff', windowWidth: 1200,
+    onclone: async (_, receipt) => {
+      Object.assign(receipt.style, { maxWidth: 'none', boxShadow: 'none' })
+      const logo = receipt.querySelector('.receipt-brand img')
+      if (logo?.src.startsWith('https://')) {
+        const key = new URL(logo.src).pathname.slice(1)
+        logo.crossOrigin = 'anonymous'
+        try {
+          await logo.decode()
+        } catch {
+          logo.src = '/api/r2-storage?logo=' + encodeURIComponent(key)
+          await logo.decode()
+        }
+      }
+    },
+  })
+  const width = 80
+  const height = canvas.height * width / canvas.width
+  const pdf = new jsPDF({
+    unit: 'mm', format: [width, height],
+    orientation: height < width ? 'landscape' : 'portrait',
+  })
+  pdf.addImage(canvas, 'PNG', 0, 0, width, height, undefined, 'FAST')
+  return pdf
+}
+
 export function StoredInvoiceModal({ invoice, items, onClose, autoDownload, onDownloadComplete, business }) {
   const invoicePaperRef = useRef(null)
   const [downloading, setDownloading] = useState(false)
 
-  async function downloadInvoice() {
+  const [exportError, setExportError] = useState('')
+
+  async function downloadInvoice(print = false) {
     if (!invoicePaperRef.current || downloading) return
     setDownloading(true)
+    setExportError('')
     try {
-      await document.fonts.ready
-      const canvas = await html2canvas(invoicePaperRef.current, {
-        scale: 2,
-        backgroundColor: '#ffffff',
-        windowWidth: 1200,
-        onclone: (documentClone) => {
-          const paper = documentClone.querySelector('[data-invoice-export]')
-          Object.assign(paper.style, { width: '694px', maxWidth: 'none', boxSizing: 'border-box', border: 'none', boxShadow: 'none', borderRadius: '0' })
-        },
-      })
-      const pdf = new jsPDF({ unit: 'mm', format: 'a4' })
-      const margin = 12
-      const width = 210 - margin * 2
-      const pageHeight = 297 - margin * 2
-      const sliceHeight = Math.floor(canvas.width * pageHeight / width)
-      for (let offset = 0; offset < canvas.height; offset += sliceHeight) {
-        if (offset) pdf.addPage()
-        const height = Math.min(sliceHeight, canvas.height - offset)
-        const slice = document.createElement('canvas')
-        slice.width = canvas.width
-        slice.height = height
-        slice.getContext('2d').drawImage(canvas, 0, offset, canvas.width, height, 0, 0, canvas.width, height)
-        pdf.addImage(slice.toDataURL('image/png'), 'PNG', margin, margin, width, height * width / canvas.width)
+      const pdf = await receiptPdf(invoicePaperRef.current)
+      if (print) {
+        pdf.autoPrint()
+        window.open(pdf.output('bloburl'), '_blank')
+      } else {
+        pdf.save('invoice-' + (invoice.invoice_number || invoice.id.slice(0, 6)) + '.pdf')
       }
-      pdf.save(`invoice-${invoice.invoice_number || invoice.id.slice(0, 6)}.pdf`)
+    } catch {
+      setExportError('Could not prepare the invoice. Please try again.')
     } finally {
       setDownloading(false)
       onDownloadComplete?.()
@@ -561,7 +544,15 @@ export function StoredInvoiceModal({ invoice, items, onClose, autoDownload, onDo
 
       <header className="invoice-preview-topbar"><div><h2 id="stored-invoice-title">Invoice {invoice.invoice_number || `#${invoice.id.slice(0, 6).toUpperCase()}`}</h2><p>Saved invoice</p></div><button type="button" className="dashboard-activity-modal-close" onClick={onClose} aria-label="Close invoice"><X size={17} /></button></header>
 
-      <div className="dashboard-activity-modal-body invoice-preview-body"><article ref={invoicePaperRef} data-invoice-export className="invoice-paper"><div className="invoice-paper-brand"><div><h2>{business?.name || 'OPULIT'}</h2></div><div className="invoice-paper-number"><strong>INVOICE</strong><span>#{invoice.invoice_number || invoice.id.slice(0, 6).toUpperCase()}</span></div></div><div className="invoice-bill-to"><span>Bill To</span><strong>{invoice.customers?.name || 'Walk-in customer'}</strong><small>{invoice.customers?.email || invoice.customers?.phone || 'No contact details'}</small></div><div className="invoice-preview-table"><div className="invoice-preview-table-head"><span>#</span><span>Product</span><span>Qty</span><span>Price</span><span>Total</span></div>{items.map((item, index) => <div className="invoice-preview-table-row" key={item.order_id + item.inventory_products?.name}><span>{index + 1}</span><span><strong>{item.inventory_products?.name || 'Product'}</strong><small>SKU: {item.inventory_products?.sku || 'Not set'}</small></span><span>{item.quantity}</span><span>{formatCurrency(item.unit_price)}</span><span>{formatCurrency(Number(item.unit_price) * Number(item.quantity))}</span></div>)}</div><div className="invoice-paper-totals"><b>Total <strong>{formatCurrency(invoice.total)}</strong></b><span>Paid <strong>{formatCurrency(invoice.paid_amount || 0)}</strong></span><span>Balance due <strong>{formatCurrency(Math.max(0, Number(invoice.total) - Number(invoice.paid_amount || 0)))}</strong></span></div><div className="invoice-paper-note"><span>Notes</span><p>{invoice.invoice_notes || '—'}</p></div><div className="invoice-paper-note"><span>Terms & Conditions</span><p>{invoice.invoice_terms || '—'}</p></div></article></div><footer className="invoice-modal-footer"><button type="button" className="inventory-modal-cancel" onClick={onClose}>Close</button><button type="button" className="inventory-modal-submit" onClick={downloadInvoice} disabled={downloading}>{downloading ? 'Preparing PDF...' : 'Download invoice'}</button></footer>
+      <div className="dashboard-activity-modal-body invoice-preview-body" data-lenis-prevent>
+        <InvoiceReceipt paperRef={invoicePaperRef} business={business} order={invoice} items={items} />
+      </div>
+      {exportError && <p role="alert">{exportError}</p>}
+      <footer className="invoice-modal-footer">
+        <button type="button" className="inventory-modal-cancel" onClick={onClose}>Close</button>
+        <button type="button" className="inventory-modal-cancel" onClick={() => downloadInvoice(true)} disabled={downloading}>Print</button>
+        <button type="button" className="inventory-modal-submit" onClick={() => downloadInvoice()} disabled={downloading}>{downloading ? 'Preparing PDF...' : 'Download invoice'}</button>
+      </footer>
 
     </section>
 
@@ -582,8 +573,8 @@ export function InvoiceModal({ business, initialCustomerId = '', onClose }) {
   const [paymentStatus, setPaymentStatus] = useState('paid')
   const [paidAmount, setPaidAmount] = useState('')
   const [invoiceNumber, setInvoiceNumber] = useState(() => `INV-${Date.now().toString().slice(-6)}`)
-  const [invoiceDate, setInvoiceDate] = useState(() => new Date().toISOString().slice(0, 10))
-  const [dueDate, setDueDate] = useState(() => new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10))
+  const [invoiceDate, setInvoiceDate] = useState(() => localDate())
+  const [dueDate, setDueDate] = useState(() => localDate(new Date(Date.now() + 7 * 86400000)))
   const [paymentTerms, setPaymentTerms] = useState('Net 7 Days')
   const [discount, setDiscount] = useState('0')
   const [notes, setNotes] = useState('Thank you for your business!')
@@ -620,7 +611,7 @@ export function InvoiceModal({ business, initialCustomerId = '', onClose }) {
 
   useEffect(() => {
     function closeOnEscape(event) {
-      if (event.key === 'Escape') onClose()
+      if (!saving && event.key === 'Escape') onClose()
     }
     const previousOverflow = document.body.style.overflow
     document.body.style.overflow = 'hidden'
@@ -629,7 +620,7 @@ export function InvoiceModal({ business, initialCustomerId = '', onClose }) {
       document.body.style.overflow = previousOverflow
       document.removeEventListener('keydown', closeOnEscape)
     }
-  }, [onClose])
+  }, [onClose, saving])
 
   const selectedProduct = products.find((product) => product.id === productId)
   const selectedCustomer = customers.find((customer) => customer.id === customerId)
@@ -718,31 +709,8 @@ export function InvoiceModal({ business, initialCustomerId = '', onClose }) {
     setSaving(false)
   }
 
-  async function createInvoicePdf() {
-    if (!invoicePaperRef.current) throw new Error('Invoice preview is unavailable.')
-    await document.fonts.ready
-    const canvas = await html2canvas(invoicePaperRef.current, {
-      scale: 2, backgroundColor: '#ffffff', windowWidth: 1200,
-      onclone: (doc) => {
-        const paper = doc.querySelector('[data-invoice-export]')
-        Object.assign(paper.style, { width: '694px', maxWidth: 'none', boxSizing: 'border-box', border: 'none', boxShadow: 'none', borderRadius: '0' })
-      },
-    })
-    const pdf = new jsPDF({ unit: 'mm', format: 'a4' })
-    const margin = 12
-    const width = 210 - margin * 2
-    const pageHeight = 297 - margin * 2
-    const sliceHeight = Math.floor(canvas.width * pageHeight / width)
-    for (let offset = 0; offset < canvas.height; offset += sliceHeight) {
-      if (offset) pdf.addPage()
-      const height = Math.min(sliceHeight, canvas.height - offset)
-      const slice = document.createElement('canvas')
-      slice.width = canvas.width
-      slice.height = height
-      slice.getContext('2d').drawImage(canvas, 0, offset, canvas.width, height, 0, 0, canvas.width, height)
-      pdf.addImage(slice.toDataURL('image/png'), 'PNG', margin, margin, width, height * width / canvas.width)
-    }
-    return pdf
+  function createInvoicePdf() {
+    return receiptPdf(invoicePaperRef.current)
   }
 
   async function downloadInvoice() {
@@ -758,16 +726,19 @@ export function InvoiceModal({ business, initialCustomerId = '', onClose }) {
     } catch { setError('Could not prepare the invoice for printing. Please try again.') }
   }
 
-  async function archiveInvoice() {
-    if (!invoice || saving) return
+  async function discardInvoice() {
+    if (!invoice || saving || !window.confirm('Discard this invoice and return its items to stock?')) return
     setSaving(true)
     setError('')
     try {
-      const changes = await updateInvoiceArchive(supabase, business.id, [invoice.order.id], true)
-      if (!changes.size) throw new Error('Could not archive invoice.')
+      const { error } = await supabase.rpc('void_invoice_and_restore_stock', {
+        p_business_id: business.id,
+        p_order_id: invoice.order.id,
+      })
+      if (error) throw error
       onClose()
     } catch (err) {
-      setError(err.message || 'Could not archive invoice.')
+      setError(err.message || 'Could not discard invoice.')
       setSaving(false)
     }
   }
@@ -794,7 +765,7 @@ export function InvoiceModal({ business, initialCustomerId = '', onClose }) {
   }
 
   return createPortal(<div className="dashboard-activity-backdrop invoice-modal-portal" role="presentation" onMouseDown={(event) => {
-    if (event.target === event.currentTarget) onClose()
+    if (!saving && event.target === event.currentTarget) onClose()
   }}>
     <section className={`dashboard-activity-modal invoice-modal ${invoice ? 'invoice-printable' : ''}`} role="dialog" aria-modal="true" aria-labelledby="create-invoice-title">
       {!invoice ? <form onSubmit={createInvoice}>
@@ -849,24 +820,23 @@ export function InvoiceModal({ business, initialCustomerId = '', onClose }) {
         <header className="invoice-preview-topbar">
           <div><h2>Invoice Preview</h2><p>This is how the invoice will look.</p></div>
           <div className="invoice-preview-tabs"><button type="button" className={!designOpen ? 'is-active' : ''} onClick={() => setDesignOpen(false)}>Preview</button><button type="button" className={designOpen ? 'is-active' : ''} aria-expanded={designOpen} onClick={() => setDesignOpen(true)}>Edit Design</button></div>
-          <button type="button" className="dashboard-activity-modal-close" aria-label="Close invoice" onClick={onClose}><X size={17} aria-hidden="true" /></button>
+          <button type="button" className="dashboard-activity-modal-close" aria-label="Close invoice" disabled={saving} onClick={onClose}><X size={17} aria-hidden="true" /></button>
         </header>
         <div className="dashboard-activity-modal-body invoice-preview-body" data-lenis-prevent>
           {designOpen && <div className="invoice-design-editor"><div className="invoice-design-controls"><div><strong>Accent color</strong><span>Choose a color for the headings.</span></div><div className="invoice-design-colors">{[['Charcoal', '#171819'], ['Green', '#176b4b'], ['Blue', '#2455a4'], ['Plum', '#754477'], ['Terracotta', '#a34f32']].map(([name, color]) => <button key={color} type="button" aria-label={name} aria-pressed={invoiceAccent === color} onClick={() => setInvoiceAccent(color)} style={{ backgroundColor: color }} />)}</div></div><div className="invoice-design-fields"><label>Font<select value={designFont} onChange={(event) => setDesignFont(event.target.value)}><option value="helvetica">Modern</option><option value="times">Classic</option><option value="courier">Monospace</option></select></label><label>Business name<input maxLength={40} value={designText.businessName} onChange={(event) => setDesignText({ ...designText, businessName: event.target.value })} /></label><label>Invoice title<input maxLength={20} value={designText.title} onChange={(event) => setDesignText({ ...designText, title: event.target.value })} /></label><label>Notes<textarea maxLength={200} value={designText.notes} onChange={(event) => setDesignText({ ...designText, notes: event.target.value })} /></label><label>Terms &amp; conditions<textarea maxLength={400} value={designText.terms} onChange={(event) => setDesignText({ ...designText, terms: event.target.value })} /></label><p>These design edits apply to this preview and its PDF; saved invoice details remain unchanged.</p></div></div>}
-          <article ref={invoicePaperRef} data-invoice-export className="invoice-paper" style={{ '--invoice-accent': invoiceAccent, fontFamily: designFont === 'times' ? 'Georgia, serif' : designFont === 'courier' ? 'monospace' : 'Arial, sans-serif' }}>
-            <div className="invoice-paper-brand"><div><h2>{designText.businessName || 'OPULIT'}</h2></div><div className="invoice-paper-number"><strong>{designText.title || 'INVOICE'}</strong><span>#{invoice.invoiceNumber}</span></div></div>
-            <div className="invoice-paper-meta"><span><b>Invoice Date</b>{invoice.invoiceDate}</span><span><b>Due Date</b>{invoice.dueDate}</span><span><b>Payment Terms</b>{invoice.paymentTerms}</span></div>
-            <div className="invoice-bill-to"><span>Bill To</span><strong>{invoice.customer?.name || 'Walk-in customer'}</strong><small>{invoice.customer?.email || invoice.customer?.phone || 'No contact details'}</small></div>
-            <div className="invoice-preview-table"><div className="invoice-preview-table-head"><span>#</span><span>Product</span><span>Qty</span><span>Price (₹)</span><span>Total (₹)</span></div><div className="invoice-preview-table-row"><span>1</span><span><strong>{invoice.product.name}</strong><small>SKU: {invoice.product.sku || 'Not set'}</small></span><span>{invoice.quantity}</span><span>{Number(invoice.product.selling_price).toLocaleString('en-IN')}</span><span>{Number(invoice.order.total).toLocaleString('en-IN')}</span></div></div>
-            <div className="invoice-paper-totals"><span>Subtotal <strong>{formatCurrency(invoice.order.subtotal || invoice.order.total)}</strong></span><span>Discount <strong>- {formatCurrency(invoice.discountAmount)}</strong></span><span>Tax <strong>{formatCurrency(0)}</strong></span><b>Total <strong>{formatCurrency(invoice.order.total)}</strong></b><span>Paid <strong>{formatCurrency(invoice.order.paid_amount || 0)}</strong></span><span>Balance due <strong>{formatCurrency(Math.max(0, Number(invoice.order.total) - Number(invoice.order.paid_amount || 0)))}</strong></span></div>
-            <div className="invoice-paper-note"><span>Notes</span><p>{designText.notes}</p></div>
-            <div className="invoice-paper-note"><span>Terms & Conditions</span><p>{designText.terms}</p></div>
-          </article>
+          <InvoiceReceipt
+            paperRef={invoicePaperRef}
+            business={business}
+            order={{ ...invoice.order, customers: invoice.customer }}
+            items={[{ inventory_products: invoice.product, quantity: invoice.quantity, unit_price: invoice.product.selling_price }]}
+            design={designText}
+            style={{ '--invoice-accent': invoiceAccent, fontFamily: designFont === 'times' ? 'Georgia, serif' : designFont === 'courier' ? 'monospace' : 'Arial, sans-serif' }}
+          />
         </div>
         {(error || entitlements.error) && <p className="auth-error" role="alert">{error || `Could not verify invoice-sharing access: ${entitlements.error}`}</p>}
-        {shareOptionsOpen && <div className="invoice-share-options" role="region" aria-label="Share invoice options"><div><strong>Share invoice</strong><p>Download the PDF, then attach it to your message.</p></div><div className="invoice-share-buttons"><button type="button" onClick={downloadInvoice}>Download PDF</button>{entitlements.hasFeature('whatsapp_billing') && invoice.customer?.phone && <a href={`https://wa.me/${invoice.customer.phone.replace(/\D/g, '')}?text=${encodeURIComponent(`Hi ${invoice.customer.name || ''}, here is invoice #${invoice.invoiceNumber} from ${business.name}.`)}`} target="_blank" rel="noreferrer">WhatsApp</a>}{entitlements.hasFeature('email_billing') && invoice.customer?.email && <a href={`mailto:${invoice.customer.email}?subject=${encodeURIComponent(`Invoice #${invoice.invoiceNumber}`)}&body=${encodeURIComponent(`Please find invoice #${invoice.invoiceNumber} attached.`)}`}>Email</a>}<button type="button" onClick={() => setShareOptionsOpen(false)}>Close</button></div></div>}
+        {shareOptionsOpen && <div className="invoice-share-options" role="region" aria-label="Share invoice options"><div><strong>Share invoice</strong><p>Download the PDF, then attach it to your message.</p></div><div className="invoice-share-buttons"><button type="button" disabled={saving} onClick={downloadInvoice}>Download PDF</button>{entitlements.hasFeature('whatsapp_billing') && invoice.customer?.phone && <a href={`https://wa.me/${invoice.customer.phone.replace(/\D/g, '')}?text=${encodeURIComponent(`Hi ${invoice.customer.name || ''}, here is invoice #${invoice.invoiceNumber} from ${business.name}.`)}`} target="_blank" rel="noreferrer">WhatsApp</a>}{entitlements.hasFeature('email_billing') && invoice.customer?.email && <a href={`mailto:${invoice.customer.email}?subject=${encodeURIComponent(`Invoice #${invoice.invoiceNumber}`)}&body=${encodeURIComponent(`Please find invoice #${invoice.invoiceNumber} attached.`)}`}>Email</a>}<button type="button" onClick={() => setShareOptionsOpen(false)}>Close</button></div></div>}
         {!entitlements.loading && !entitlements.error && !entitlements.hasFeature('whatsapp_billing') && !entitlements.hasFeature('email_billing') && <p className="auth-error" role="status">Invoice sharing is not included in this business plan.</p>}
-        <footer className="invoice-modal-footer"><button type="button" className="invoice-archive-button" onClick={archiveInvoice} disabled={saving}>{saving ? "Archiving..." : "Archive"}</button><button type="button" className="inventory-modal-cancel" onClick={onClose}>Done</button><button type="button" className="inventory-modal-cancel" onClick={printInvoice}>Print</button><button type="button" className="inventory-modal-cancel" onClick={downloadInvoice}>Save as PDF</button><button type="button" className="inventory-modal-submit" onClick={shareInvoice} disabled={entitlements.loading || (!entitlements.hasFeature('whatsapp_billing') && !entitlements.hasFeature('email_billing'))}>Send Invoice</button></footer>
+        <footer className="invoice-modal-footer"><button type="button" className="invoice-discard-button" onClick={discardInvoice} disabled={saving}>{saving ? 'Discarding...' : 'Discard'}</button><button type="button" className="inventory-modal-cancel" disabled={saving} onClick={onClose}>Done</button><button type="button" className="inventory-modal-cancel" disabled={saving} onClick={printInvoice}>Print</button><button type="button" className="inventory-modal-cancel" onClick={downloadInvoice}>Save as PDF</button><button type="button" className="inventory-modal-submit" onClick={shareInvoice} disabled={saving || entitlements.loading || (!entitlements.hasFeature('whatsapp_billing') && !entitlements.hasFeature('email_billing'))}>Send Invoice</button></footer>
       </>}
     </section>
   </div>, document.body)

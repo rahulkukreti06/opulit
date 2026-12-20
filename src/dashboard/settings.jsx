@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react'
-import { ArrowLeft, ArrowRight, Crown, Download, MonitorSmartphone, Moon, Settings as SettingsIcon, Smartphone, Store, Sun, Zap } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { ArrowLeft, ArrowRight, Crown, Download, MonitorSmartphone, Moon, Settings as SettingsIcon, Smartphone, Store, Sun, Trash2, Undo2, Upload, Zap } from 'lucide-react'
 import { Link as RouterLink } from 'react-router-dom'
 import { useAuth } from '../context/useAuth'
+import { uploadToR2, deleteFromR2 } from '../lib/r2'
 import { supabase } from '../lib/supabase'
 import { invalidateBusinessEntitlements } from '../hooks/useEntitlements'
 import { usePwa } from '../pwa/PwaProvider'
@@ -23,6 +24,12 @@ export default function Settings() {
   const { user, session } = useAuth()
   const { install, installHelp, isInstalled } = usePwa()
   const [form, setForm] = useState({ name: '', business_type: '', business_size: '', role: '' })
+  const [profile, setProfile] = useState({})
+  const [savedLogo, setSavedLogo] = useState('')
+  const logoPicker = useRef(null)
+  const [draggingLogo, setDraggingLogo] = useState(false)
+  const [logoError, setLogoError] = useState('')
+  const [logoLoading, setLogoLoading] = useState(false)
   const [businessId, setBusinessId] = useState('')
   const [selectedSection, setSelectedSection] = useState('')
   const [subscription, setSubscription] = useState(null)
@@ -56,12 +63,15 @@ export default function Settings() {
         .from('businesses')
         .select('*')
         .eq('owner_id', user.id)
+        .order('created_at', { ascending: true })
         .limit(1)
         .single()
 
       if (!active) return
       if (data) {
         setBusinessId(data.id)
+        setProfile(data.invoice_profile || {})
+        setSavedLogo(data.invoice_profile?.logo || '')
         setForm({
           name: data.name || '',
           business_type: data.business_type || '',
@@ -107,19 +117,76 @@ export default function Settings() {
     return () => { active = false }
   }, [businessId, session?.access_token])
 
+  function updateProfile(key, value) {
+    if (key === 'logo') setLogoError('')
+    setProfile(current => ({ ...current, [key]: value }))
+    setMessage('')
+  }
+
+  async function chooseLogo(file) {
+    if (!file || saving || logoLoading) return
+    setLogoError('')
+    setError('')
+    if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type) || file.size > 5242880) {
+      setLogoError('Choose a PNG, JPEG or WebP logo up to 5 MB.')
+      return
+    }
+    setLogoLoading(true)
+    try {
+      const image = await createImageBitmap(file)
+      const scale = Math.min(1, 324 / image.width, 204 / image.height)
+      const canvas = document.createElement('canvas')
+      canvas.width = Math.max(1, Math.round(image.width * scale))
+      canvas.height = Math.max(1, Math.round(image.height * scale))
+      canvas.getContext('2d').drawImage(image, 0, 0, canvas.width, canvas.height)
+      image.close()
+      updateProfile('logo', canvas.toDataURL('image/png'))
+    } catch {
+      setLogoError('Could not read this logo. Please choose another image.')
+    } finally {
+      setLogoLoading(false)
+    }
+  }
+
   async function saveSettings(event) {
     event.preventDefault()
     setSaving(true)
     setError('')
     setMessage('')
-    const { error: updateError } = await supabase
-      .from('businesses')
-      .update({ ...form, name: form.name.trim(), updated_at: new Date().toISOString() })
-      .eq('id', businessId)
-      .eq('owner_id', user.id)
-    if (updateError) setError(updateError.message)
-    else setMessage('Settings saved.')
-    setSaving(false)
+    try {
+      let logo = profile.logo || ''
+      if (logo.startsWith('data:image/png;base64,')) {
+        const blob = await (await fetch(logo)).blob()
+        logo = await uploadToR2(new File([blob], 'logo.png', { type: 'image/png' }), 'logos')
+        if (!logo?.startsWith('https://')) throw new Error('Could not upload business logo.')
+      }
+      const nextProfile = { ...profile, logo }
+      const { error } = await supabase
+        .from('businesses')
+        .update({
+          ...form,
+          ...(Object.keys(profile).length ? { invoice_profile: nextProfile } : {}),
+          name: form.name.trim(),
+          updated_at: new Date().toISOString(),
+        })
+        .eq('id', businessId)
+        .eq('owner_id', user.id)
+        .select('id').single()
+      if (error) {
+        if (error.code && logo !== profile.logo && logo) await deleteFromR2(logo).catch(() => {})
+        throw error
+      }
+      setSavedLogo(logo)
+      setProfile(nextProfile)
+      setMessage('Settings saved.')
+      if (savedLogo !== logo && savedLogo.startsWith('https://') && new URL(savedLogo).pathname.startsWith('/logos/' + user.id + '/')) {
+        await deleteFromR2(savedLogo).catch(() => setError('Settings saved, but the previous logo could not be removed from storage.'))
+      }
+    } catch (err) {
+      setError(err.message || 'Could not save the business profile.')
+    } finally {
+      setSaving(false)
+    }
   }
 
   async function cancelSubscription() {
@@ -230,13 +297,51 @@ export default function Settings() {
                   <h2>Business Profile</h2>
                   <p>Keep your business details up to date.</p>
                 </div>
-                <button className="management-primary-button" type="submit" disabled={saving}>{saving ? 'Saving...' : 'Save Changes'}</button>
+                <button className="management-primary-button" type="submit" disabled={saving || logoLoading}>{saving ? 'Saving...' : 'Save Changes'}</button>
               </div>
-              <div className="settings-logo-row">
-                <div className="settings-logo"><Store size={25} strokeWidth={1.8} /></div>
-                <div>
-                  <h3>{form.name || 'Your business'}</h3>
-                  <p>Business profile</p>
+              <div
+                className="settings-logo-row business-logo-editor"
+                data-dragging={draggingLogo}
+                onDragOver={event => {
+                  event.preventDefault()
+                  if (!saving && !logoLoading) setDraggingLogo(true)
+                }}
+                onDragLeave={event => {
+                  if (!event.currentTarget.contains(event.relatedTarget)) setDraggingLogo(false)
+                }}
+                onDrop={event => {
+                  event.preventDefault()
+                  setDraggingLogo(false)
+                  chooseLogo(event.dataTransfer.files[0])
+                }}
+              >
+                <div className="business-logo-preview">
+                  {profile.logo ? <img src={profile.logo} alt="Business logo preview" /> : <Store size={26} aria-hidden="true" />}
+                </div>
+                <div className="business-logo-copy">
+                  <h3>Business logo</h3>
+                  <p id="logo-help">PNG, JPEG or WebP up to 5 MB</p>
+                  <span role="status">
+                    {draggingLogo ? 'Drop your logo here' : logoLoading ? 'Preparing preview...' :
+                      (profile.logo || '') !== savedLogo ? 'Save changes to update your invoices.' : 'Shown on your invoices'}
+                  </span>
+                  {logoError && <p role="alert">{logoError}</p>}
+                </div>
+                <div className="settings-logo-actions">
+                  <input ref={logoPicker} type="file" hidden accept="image/png,image/jpeg,image/webp"
+                    disabled={saving || logoLoading} onChange={event => {
+                      chooseLogo(event.target.files[0])
+                      event.target.value = ''
+                    }} />
+                  <button type="button" aria-describedby="logo-help" disabled={saving || logoLoading} onClick={() => logoPicker.current.click()}>
+                    <Upload size={15} aria-hidden="true" />{profile.logo ? 'Change logo' : 'Upload logo'}
+                  </button>
+                  {profile.logo && <button className="logo-remove" type="button" aria-label="Remove logo" disabled={saving || logoLoading} onClick={() => updateProfile('logo', '')}>
+                    <Trash2 size={15} aria-hidden="true" />Remove
+                  </button>}
+                  {savedLogo && savedLogo !== profile.logo && <button type="button" disabled={saving || logoLoading} onClick={() => updateProfile('logo', savedLogo)}>
+                    <Undo2 size={15} aria-hidden="true" />Undo
+                  </button>}
                 </div>
               </div>
               <section className="settings-section">
@@ -247,6 +352,27 @@ export default function Settings() {
                   <label className="management-field"><span>Email Address</span><input type="email" value={user?.email || ''} readOnly /></label>
                   <label className="management-field"><span>Business Size</span><input value={form.business_size} onChange={(event) => setForm((current) => ({ ...current, business_size: event.target.value }))} /></label>
                   <label className="management-field"><span>Your Role</span><input value={form.role} onChange={(event) => setForm((current) => ({ ...current, role: event.target.value }))} /></label>
+                </div>
+              </section>
+
+              <section className="settings-section">
+                <h3>Invoice details</h3>
+                <p>These details appear on all invoices, including reprints. Leave any field blank to hide it.</p>
+                <div className="settings-fields">
+                  {[
+                    ['address', 'Business address', 'textarea'],
+                    ['phone', 'Business phone', 'tel'],
+                    ['gstin', 'GSTIN', 'text'],
+                    ['details', 'Other details, such as a licence number', 'textarea'],
+                    ['email', 'Business email', 'email'],
+                    ['contact', 'Other contact or website', 'text'],
+                  ].map(([key, label, type]) => {
+                    const field = { disabled: saving, value: profile[key] || '', onChange: event => updateProfile(key, event.target.value) }
+                    return <label key={key} className={'management-field' + (type === 'textarea' ? ' settings-field-wide' : '')}>
+                      <span>{label}</span>
+                      {type === 'textarea' ? <textarea rows={2} maxLength={240} {...field} /> : <input type={type} maxLength={120} {...field} />}
+                    </label>
+                  })}
                 </div>
               </section>
 

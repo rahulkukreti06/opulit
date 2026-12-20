@@ -8,7 +8,7 @@ import { useAuth } from '../context/useAuth'
 
 import { supabase } from '../lib/supabase'
 
-import { jsPDF } from 'jspdf'
+
 
 import { Area, AreaChart, ResponsiveContainer } from 'recharts'
 
@@ -18,7 +18,7 @@ import DashboardHeader from './DashboardHeader'
 
 import DashboardFooter from './DashboardFooter'
 
-import { InvoiceModal } from './billing'
+import { InvoiceModal, StoredInvoiceModal } from './billing'
 
 import '../../css/dashboard.css'
 
@@ -299,7 +299,7 @@ export default function Customers() {
 
         supabase.from('customers').select('*').eq('business_id', currentBusiness.id).order('created_at', { ascending: false }),
 
-        supabase.from('sales_orders').select('id, customer_id, total, payment_status, sold_at, status, invoice_number, invoice_date, due_date, invoice_notes, invoice_terms, customers(name, email, phone)').eq('business_id', currentBusiness.id).eq('status', 'completed').order('sold_at', { ascending: false }),
+        supabase.from('sales_orders').select('id, customer_id, total, subtotal, paid_amount, payment_terms, discount_amount, payment_status, sold_at, status, invoice_number, invoice_date, due_date, invoice_notes, invoice_terms, customers(name, email, phone)').eq('business_id', currentBusiness.id).eq('status', 'completed').order('sold_at', { ascending: false }),
 
         supabase.from('memberships').select('id, customer_id, name, monthly_fee, paid_monthly, next_payment_due_at').eq('business_id', currentBusiness.id).order('created_at', { ascending: false }),
 
@@ -624,110 +624,6 @@ export default function Customers() {
 
 
 
-  function downloadStoredInvoice(invoice) {
-
-    const pdf = new jsPDF()
-
-    pdf.setFontSize(22); pdf.setFont(undefined, 'bold'); pdf.text(business?.name || 'OPULIT', 20, 25)
-
-    pdf.setFontSize(18); pdf.text('INVOICE', 145, 25)
-
-    pdf.setFontSize(10); pdf.setFont(undefined, 'normal'); pdf.text(`#${invoice.invoice_number}`, 145, 32)
-
-    pdf.text(`Invoice date: ${invoice.invoice_date || new Date(invoice.sold_at).toLocaleDateString()}`, 20, 48)
-
-    pdf.text(`Due date: ${invoice.due_date || '—'}`, 20, 55)
-
-    pdf.text(`Bill to: ${invoice.customers?.name || 'Walk-in customer'}`, 20, 70)
-
-    let y = 90
-
-    orderItems.filter((item) => item.order_id === invoice.id).forEach((item) => {
-
-      pdf.text(`${item.inventory_products?.name || 'Product'} x ${item.quantity}`, 20, y)
-
-      pdf.text(`Rs. ${(Number(item.unit_price) * Number(item.quantity)).toLocaleString('en-IN')}`, 150, y)
-
-      y += 10
-
-    })
-
-    pdf.setFont(undefined, 'bold'); pdf.text(`Total: Rs. ${Number(invoice.total).toLocaleString('en-IN')}`, 130, y + 12)
-
-    pdf.save(`invoice-${invoice.invoice_number || invoice.id.slice(0, 6)}.pdf`)
-
-  }
-
-
-
-  function printStoredInvoice(invoice) {
-
-    const printContent = document.querySelector('.stored-invoice-modal .invoice-paper')
-
-    if (!printContent) return
-
-    
-
-    const printWindow = window.open('', '', 'height=600,width=800')
-
-    printWindow.document.write('<html><head><title>Invoice</title>')
-
-    printWindow.document.write('<style>')
-
-    printWindow.document.write('body { font-family: Arial, sans-serif; padding: 20px; }')
-
-    printWindow.document.write('.invoice-paper { max-width: 800px; margin: 0 auto; }')
-
-    printWindow.document.write('.invoice-paper-brand { display: flex; justify-content: space-between; margin-bottom: 20px; }')
-
-    printWindow.document.write('.invoice-paper-brand h2 { margin: 0; font-size: 24px; }')
-
-    printWindow.document.write('.invoice-paper-brand strong { font-size: 14px; }')
-
-    printWindow.document.write('.invoice-paper-number { text-align: right; }')
-
-    printWindow.document.write('.invoice-paper-number strong { font-size: 18px; }')
-
-    printWindow.document.write('.invoice-paper-number span { font-size: 14px; }')
-
-    printWindow.document.write('.invoice-bill-to { margin: 20px 0; }')
-
-    printWindow.document.write('.invoice-bill-to span { font-weight: bold; }')
-
-    printWindow.document.write('.invoice-bill-to strong { font-size: 16px; }')
-
-    printWindow.document.write('.invoice-preview-table { margin: 20px 0; }')
-
-    printWindow.document.write('.invoice-preview-table-head, .invoice-preview-table-row { display: flex; padding: 10px 0; border-bottom: 1px solid #ddd; }')
-
-    printWindow.document.write('.invoice-preview-table-head span { flex: 1; font-weight: bold; }')
-
-    printWindow.document.write('.invoice-preview-table-row span { flex: 1; }')
-
-    printWindow.document.write('.invoice-paper-totals { margin: 20px 0; text-align: right; }')
-
-    printWindow.document.write('.invoice-paper-note { margin: 10px 0; }')
-
-    printWindow.document.write('</style>')
-
-    printWindow.document.write('</head><body>')
-
-    printWindow.document.write(printContent.innerHTML)
-
-    printWindow.document.write('</body></html>')
-
-    printWindow.document.close()
-
-    printWindow.onload = function() {
-
-      printWindow.print()
-
-    }
-
-  }
-
-
-
   return <main className="dashboard-page">
 
     <div className="dashboard-workspace">
@@ -854,7 +750,7 @@ export default function Customers() {
 
     {showForm && <div className="customer-modal-backdrop" role="presentation"><form className="customer-modal" onSubmit={saveCustomer}><div className="customer-modal-header"><div><h2>{editingCustomer ? 'Edit customer' : 'Add customer'}</h2><p>{editingCustomer ? 'Update this customer profile.' : 'Create a new customer profile.'}</p></div><button type="button" className="customer-modal-close" onClick={() => { setShowForm(false); setEditingCustomer(null) }} aria-label="Close"><X size={18} /></button></div><div className="customer-modal-fields">{customerFields.map((field) => <label key={field.key}><span>{field.label}{field.required && ' *'}</span><input required={field.required} type={field.type} value={form[field.key]} onChange={(event) => setForm((current) => ({ ...current, [field.key]: event.target.value }))} /></label>)}</div><div className="customer-modal-actions"><button type="button" onClick={() => { setShowForm(false); setEditingCustomer(null) }}>Cancel</button><button type="submit" disabled={saving || !business}>{saving ? 'Saving...' : editingCustomer ? 'Save changes' : 'Add customer'}</button></div></form></div>}
 
-    {selectedInvoice && <StoredInvoiceModal invoice={selectedInvoice} items={orderItems.filter((item) => item.order_id === selectedInvoice.id)} onClose={() => setSelectedInvoice(null)} onDownload={() => downloadStoredInvoice(selectedInvoice)} onPrint={() => printStoredInvoice(selectedInvoice)} business={business} />}
+    {selectedInvoice && <StoredInvoiceModal invoice={selectedInvoice} items={orderItems.filter((item) => item.order_id === selectedInvoice.id)} onClose={() => setSelectedInvoice(null)} business={business} />}
 
     {showInvoiceModal && business && selectedCustomer && <InvoiceModal business={business} initialCustomerId={selectedCustomer.id} onClose={() => setShowInvoiceModal(false)} />}
 
@@ -913,26 +809,3 @@ function CustomerPurchaseHistoryModal({ customer, orders, onClose, onOpenInvoice
     </section>
   </div>
 }
-
-
-
-const formatCurrency = (value) => `₹${Number(value || 0).toLocaleString('en-IN')}`
-
-
-
-function StoredInvoiceModal({ invoice, items, onClose, onDownload, onPrint, business }) {
-
-  return <div className="dashboard-activity-backdrop" role="presentation" onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
-
-    <section className="dashboard-activity-modal stored-invoice-modal" role="dialog" aria-modal="true" aria-labelledby="stored-invoice-title">
-
-      <header className="invoice-preview-topbar"><div><h2 id="stored-invoice-title">Invoice {invoice.invoice_number || `#${invoice.id.slice(0, 6).toUpperCase()}`}</h2><p>Saved invoice</p></div><button type="button" className="dashboard-activity-modal-close" onClick={onClose} aria-label="Close invoice"><X size={17} /></button></header>
-
-      <div className="dashboard-activity-modal-body invoice-preview-body"><article className="invoice-paper"><div className="invoice-paper-brand"><div><h2>{business?.name || 'OPULIT'}</h2><strong>{business?.business_type || 'Business'}</strong></div><div className="invoice-paper-number"><strong>INVOICE</strong><span>#{invoice.invoice_number || invoice.id.slice(0, 6).toUpperCase()}</span></div></div><div className="invoice-bill-to"><span>Bill To</span><strong>{invoice.customers?.name || 'Walk-in customer'}</strong><small>{invoice.customers?.email || invoice.customers?.phone || 'No contact details'}</small></div><div className="invoice-preview-table"><div className="invoice-preview-table-head"><span>#</span><span>Product</span><span>Qty</span><span>Price</span><span>Total</span></div>{items.map((item, index) => <div className="invoice-preview-table-row" key={item.order_id + item.inventory_products?.name}><span>{index + 1}</span><span><strong>{item.inventory_products?.name || 'Product'}</strong><small>SKU: {item.inventory_products?.sku || 'Not set'}</small></span><span>{item.quantity}</span><span>{formatCurrency(item.unit_price)}</span><span>{formatCurrency(Number(item.unit_price) * Number(item.quantity))}</span></div>)}</div><div className="invoice-paper-totals"><b>Total <strong>{formatCurrency(invoice.total)}</strong></b></div><div className="invoice-paper-note"><span>Notes</span><p>{invoice.invoice_notes || '—'}</p></div><div className="invoice-paper-note"><span>Terms & Conditions</span><p>{invoice.invoice_terms || '—'}</p></div></article></div><footer className="invoice-modal-footer"><button type="button" className="inventory-modal-cancel" onClick={onClose}>Close</button><button type="button" className="inventory-modal-cancel" onClick={onPrint}>Print</button><button type="button" className="inventory-modal-submit" onClick={onDownload}>Download invoice</button></footer>
-
-    </section>
-
-  </div>
-
-}
-

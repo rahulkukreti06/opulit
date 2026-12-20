@@ -141,7 +141,7 @@ export default function Dashboard() {
     let active = true
     async function loadAnalytics() {
       const [ordersResult, customersResult, productsResult, membershipsResult] = await Promise.all([
-        supabase.from('sales_orders').select('id, customer_id, total, paid_amount, payment_status, sold_at, created_at, invoice_number, due_date').eq('business_id', businesses[0].id).eq('status', 'completed').order('sold_at', { ascending: true }),
+        supabase.from('sales_orders').select('id, customer_id, total, paid_amount, payment_status, sold_at, created_at, invoice_number, due_date, invoice_date, payment_terms, subtotal, discount_amount, invoice_notes, invoice_terms, customers(name, email, phone)').eq('business_id', businesses[0].id).eq('status', 'completed').order('sold_at', { ascending: true }),
         supabase.from('customers').select('id, name, created_at').eq('business_id', businesses[0].id).order('created_at', { ascending: false }),
         supabase.from('inventory_products').select('id, name, quantity, low_stock_alert, created_at').eq('business_id', businesses[0].id).order('created_at', { ascending: false }),
         supabase.from('memberships').select('id, next_payment_due_at').eq('business_id', businesses[0].id),

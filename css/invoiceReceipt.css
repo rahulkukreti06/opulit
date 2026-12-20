@@ -1,0 +1,49 @@
+.invoice-receipt {
+  box-sizing: border-box;
+  width: 360px;
+  max-width: 100%;
+  margin: 0 auto;
+  padding: 24px 16px;
+  background: #fff;
+  color: #151515;
+  box-shadow: 0 2px 12px #00000012;
+  font: 14px/1.4 Arial, sans-serif;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+.invoice-receipt .receipt-brand, .invoice-receipt .receipt-end {
+  text-align: center;
+  white-space: pre-line;
+}
+.receipt-brand img { display: block; max-width: 108px; max-height: 68px; margin: 0 auto 10px; }
+.receipt-brand strong {
+  display: block;
+  font-size: 18px;
+  text-transform: uppercase;
+  color: var(--invoice-accent, #151515);
+}
+.receipt-brand div, .receipt-end div { margin-top: 4px; }
+.receipt-meta { margin-top: 15px; padding: 9px 0 13px; border-top: 1px solid; }
+.invoice-receipt table {
+  width: 100%;
+  border-collapse: collapse;
+  border-top: 3px double;
+  font: inherit;
+  font-size: 13px;
+  color: inherit;
+}
+.invoice-receipt th, .invoice-receipt td {
+  vertical-align: top;
+  text-align: right;
+  padding: 3px 0 3px 6px;
+}
+.invoice-receipt th { border-bottom: 1px solid; }
+.invoice-receipt :is(th, td):first-child { padding-left: 0; text-align: left; width: 39%; }
+.invoice-receipt :is(th, td):nth-child(2) { width: 11%; }
+.invoice-receipt :is(th, td):nth-child(n+3) { width: 25%; }
+.receipt-totals { margin-top: 12px; padding-top: 7px; border-top: 1px solid; }
+.receipt-totals div { display: flex; justify-content: space-between; gap: 8px; padding: 2px 0; }
+.receipt-grand { font-weight: bold; font-size: 16px; color: var(--invoice-accent, #151515); }
+.receipt-end { margin-top: 9px; padding-top: 7px; border-top: 1px solid; font-size: 13px; }
+.receipt-end .receipt-terms { margin: 8px 0; font-size: 12px; }

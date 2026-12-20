@@ -1457,8 +1457,8 @@ body.dialog-scroll-locked {
 
 .invoice-modal-footer { display: flex; flex: 0 0 auto; justify-content: flex-end; gap: 10px; padding: 16px 30px; border-top: 1px solid #ece8e4; background: #fff; }
 .invoice-modal-footer button { width: auto; height: auto; }
-.invoice-modal-footer .invoice-archive-button { margin-right: auto; padding: 9px 12px; border: 1px solid #f0d2d2; border-radius: 8px; background: #fff; color: #b42318; font: inherit; font-size: 11px; font-weight: 600; cursor: pointer; }
-.invoice-modal-footer .invoice-archive-button:disabled { opacity: .5; cursor: wait; }
+.invoice-modal-footer .invoice-discard-button { margin-right: auto; padding: 9px 12px; border: 1px solid #f0d2d2; border-radius: 8px; background: #fff; color: #b42318; font: inherit; font-size: 11px; font-weight: 600; cursor: pointer; }
+.invoice-modal-footer .invoice-discard-button:disabled { opacity: .5; cursor: wait; }
 .invoice-share-options { flex: 0 0 auto; padding: 14px 20px; border-top: 1px solid #ece8e4; background: #faf9f7; }
 .invoice-share-options strong { font-size: 13px; color: #242321; }
 .invoice-share-options p { margin: 4px 0 10px; color: #6e6963; font-size: 11px; }
@@ -6369,3 +6369,64 @@ body.dialog-scroll-locked {
     background: #fff;
   }
 }
+
+.settings-logo-row.business-logo-editor {
+  flex-wrap: wrap;
+  gap: 14px;
+  color: #65615c;
+  transition: border-color .15s, box-shadow .15s;
+}
+.business-logo-editor[data-dragging="true"] {
+  border-color: currentColor;
+  box-shadow: inset 0 0 0 1px currentColor;
+}
+.business-logo-preview {
+  display: grid;
+  place-items: center;
+  flex: 0 0 68px;
+  height: 68px;
+  border: 1px solid #e6e2dd;
+  border-radius: 14px;
+  background: #fff;
+  color: #807b76;
+}
+.business-logo-preview img { width: 56px; height: 56px; object-fit: contain; }
+.business-logo-copy { flex: 1 1 180px; font-size: 12px; line-height: 1.45; }
+.business-logo-copy p { margin: 2px 0; color: inherit; }
+.business-logo-editor .settings-logo-actions { flex-wrap: wrap; align-items: center; }
+.business-logo-editor input[hidden] { display: none; }
+.business-logo-editor button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  border: 1px solid #dedad5;
+  border-radius: 9px;
+  padding: 0 12px;
+  min-height: 38px;
+  background: #fff;
+  color: #262422;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.business-logo-editor button.logo-remove { border-color: transparent; background: transparent; }
+.business-logo-editor .logo-remove, .business-logo-copy [role="alert"] { color: #b42318; }
+.business-logo-editor button:hover:not(:disabled) { background: #00000008; border-color: currentColor; }
+.business-logo-editor button:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+.business-logo-editor button:disabled { opacity: .55; cursor: wait; }
+[data-dashboard-theme="dark"] .business-logo-editor { color: #bdbab7; border-color: #403d39; background: #222120; }
+[data-dashboard-theme="dark"] .business-logo-editor h3 { color: #f3f2f1; }
+[data-dashboard-theme="dark"] .business-logo-editor button:not(.logo-remove) { background: #33312f; border-color: #514e4b; color: #f3f2f1; }
+[data-dashboard-theme="dark"] .business-logo-editor :is(.logo-remove, [role="alert"]) { color: #ff9c92; }
+@media (max-width: 600px) {
+  .settings-logo-row.business-logo-editor { gap: 12px; padding: 14px; }
+  .business-logo-preview { flex-basis: 54px; height: 54px; }
+  .business-logo-preview img { width: 46px; height: 46px; }
+  .business-logo-copy { flex-basis: 130px; }
+  .business-logo-editor .settings-logo-actions { width: 100%; }
+  .business-logo-editor button { min-height: 44px; padding: 0 9px; }
+}
+
+.membership-list-header .membership-panel-heading { padding: 0; flex-wrap: wrap; row-gap: 0; }
