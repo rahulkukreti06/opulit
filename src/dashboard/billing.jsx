@@ -787,7 +787,7 @@ export function InvoiceModal({ business, initialCustomerId = '', onClose }) {
             </InvoiceFormSection>
             <InvoiceFormSection number="3" title="Add Products">
               {items.map(({ inventory_products: product, lineTotal }, index) => (
-                <div className="invoice-product-row invoice-line" key={product.id}>
+                <div className="invoice-product-row invoice-item-editor" key={product.id}>
                   <span className="invoice-product-thumb">{product.image_url ? <img src={product.image_url} alt="" /> : <Package size={14} />}</span>
                   <strong className="invoice-product-name">{product.name}<small>{product.sku && product.sku + ' / '}{product.quantity} in stock</small></strong>
                   <span className="invoice-product-price">{formatCurrency(product.selling_price)}</span>
