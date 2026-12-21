@@ -1444,6 +1444,14 @@ body.dialog-scroll-locked {
 
 
 .invoice-add-product { margin: 0; color: #4e8dd2; font-size: 10px; }
+.invoice-line .invoice-product-name, .invoice-line .invoice-product-total { overflow-wrap: anywhere; }
+.invoice-line .invoice-remove-line { display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 6px; background: transparent; color: inherit; cursor: pointer; }
+.invoice-line .invoice-remove-line:hover { background: #ef444420; color: #dc2626; }
+@media (min-width: 701px) {
+  .invoice-line { grid-template-columns: 30px minmax(75px, 1fr) minmax(55px, auto) 50px 64px minmax(60px, auto) 28px; }
+  .invoice-line .invoice-product-quantity > span, .invoice-line .invoice-discount > span { display: block; width: 100%; margin-bottom: 3px; }
+  .invoice-line .invoice-discount { flex-wrap: wrap; gap: 0 3px; }
+}
 
 
 
@@ -3612,6 +3620,8 @@ body.dialog-scroll-locked {
   .invoice-product-row .invoice-product-thumb { grid-column: 1; grid-row: 1; width: 36px; height: 36px; }
   .invoice-product-row .invoice-product-name { grid-column: 1 / -1; grid-row: 1; margin-left: 46px; min-width: 0; font-size: 12px; overflow-wrap: anywhere; }
   .invoice-product-row .invoice-product-name small { font-size: 10px; }
+  .invoice-line .invoice-product-name { margin-right: 36px; }
+  .invoice-line .invoice-remove-line { grid-column: 3; grid-row: 1; justify-self: end; width: 34px; height: 34px; }
   .invoice-product-row .invoice-product-price { grid-column: 1; grid-row: 2; }
   .invoice-product-row .invoice-product-price::before { content: 'Price'; display: block; margin-bottom: 5px; color: #77716b; font-size: 10px; }
   .invoice-product-row .invoice-product-quantity { grid-column: 2; grid-row: 2; }
@@ -6321,10 +6331,27 @@ body.dialog-scroll-locked {
 }
 
 .membership-table tbody tr { cursor: pointer; }
+.membership-table td:not(.membership-empty) { padding-block: 4px; }
 .membership-table tbody tr:hover, .membership-table tbody tr.is-selected { background: #fafcff; }
 .membership-table tbody tr.is-selected td:first-child { box-shadow: inset 3px 0 #4977cc; }
 button.member-name, button.expiry-member { width: 100%; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
-button.member-name { padding: 0; border: 0; }
+.membership-table {
+  --member-avatar-size: 35px;
+  --member-avatar-gap: 10px;
+}
+.membership-table th:nth-child(2) {
+  text-indent: calc(var(--member-avatar-size) + var(--member-avatar-gap));
+}
+.membership-table button.member-name {
+  justify-content: flex-start;
+  gap: var(--member-avatar-gap);
+  padding: 0;
+  border: 0;
+}
+.membership-table .member-name > span:first-child {
+  flex: 0 0 var(--member-avatar-size);
+  height: var(--member-avatar-size);
+}
 button.expiry-member { border-width: 0 0 1px; border-color: #eef0ef; }
 button.expiry-member:hover { background: #fafcff; }
 .membership-details { overflow-wrap: anywhere; scroll-margin-top: 80px; }
@@ -6341,7 +6368,21 @@ button.expiry-member:hover { background: #fafcff; }
 .membership-details .customer-summary-grid { grid-template-columns: 1.15fr 1fr 1fr; }
 .membership-details .customer-summary-grid div { min-width: 0; }
 .membership-details .customer-summary-grid strong { font-size: 13px; }
-.membership-details .customer-detail-actions button { min-height: 32px; padding-block: 4px; font-size: 11px; }
+.membership-details .customer-detail-actions { gap: 8px; margin-top: 14px; }
+.membership-details .customer-detail-actions button {
+  height: 34px;
+  min-height: 34px;
+  padding: 2px 8px;
+  gap: 6px;
+  font-size: 12px;
+  line-height: 1.2;
+  letter-spacing: normal;
+}
+.membership-details .customer-detail-actions button:last-child { font-weight: 600; }
+.membership-details .customer-detail-actions svg { flex-shrink: 0; stroke-width: 1.8; }
+.membership-details .customer-detail-actions button:hover { box-shadow: inset 0 0 0 20px rgb(128 128 128 / 12%); }
+.membership-details .customer-detail-actions button:active { box-shadow: inset 0 0 0 20px rgb(128 128 128 / 22%); }
+.membership-details .customer-detail-actions button:focus-visible { outline: 2px solid #4977cc; outline-offset: 2px; }
 .membership-details .customer-purchase-row strong { white-space: normal; text-align: right; max-width: 105px; }
 .membership-details .customer-purchase-row p { grid-column: 1 / -1; margin: 0; color: #59636d; line-height: 1.5; }
 .membership-details .customer-section-heading button { font-size: 10px; }
@@ -6362,7 +6403,7 @@ body > .membership-action-menu-fixed.dashboard-action-menu-portal { z-index: 115
   .membership-details .customer-contact-card p, .membership-details .customer-tabs button,
   .membership-details .customer-purchase-row, .membership-details .customer-purchase-row strong { font-size: 12px; }
   .membership-details .customer-purchase-row span small, .membership-details .customer-summary-grid span { font-size: 11px; }
-  .membership-details .customer-detail-actions button { min-height: 36px; font-size: 13px; }
+  .membership-details .customer-detail-actions button { height: 38px; min-height: 38px; font-size: 13px; }
 }
 
 /* Members filters use the same compact phone layout as invoice filters. */

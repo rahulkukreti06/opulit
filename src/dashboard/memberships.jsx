@@ -343,8 +343,8 @@ function MembershipDetails({ member, panelRef, onClose, onEdit, onPayment, versi
         </>}
         <PaymentHistory key={tab + version} member={member} tab={tab} onViewAll={() => setTab('Payments')} />
         <div className="customer-detail-actions">
-          <button type="button" onClick={() => onEdit(member)}><Pencil size={15} /> Edit</button>
-          <button type="button" onClick={() => onPayment(member)}><Plus size={15} /> Record payment</button>
+          <button type="button" onClick={() => onEdit(member)}><Pencil size={13} aria-hidden="true" /> Edit</button>
+          <button type="button" onClick={() => onPayment(member)}><CreditCard size={15} aria-hidden="true" /> Record payment</button>
         </div>
       </>}
     </section>

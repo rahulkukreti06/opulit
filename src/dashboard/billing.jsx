@@ -1,3 +1,4 @@
+import { calculateInvoice } from '../lib/invoiceLines.js'
 import { useEffect, useState, useMemo, useRef } from 'react'
 import { createPortal } from 'react-dom'
 
@@ -567,8 +568,7 @@ export function InvoiceModal({ business, initialCustomerId = '', onClose }) {
   const entitlements = useEntitlements(business.id)
   const [products, setProducts] = useState([])
   const [customers, setCustomers] = useState([])
-  const [productId, setProductId] = useState('')
-  const [quantity, setQuantity] = useState('1')
+  const [lines, setLines] = useState([])
   const [customerId, setCustomerId] = useState(initialCustomerId)
   const [paymentStatus, setPaymentStatus] = useState('paid')
   const [paidAmount, setPaidAmount] = useState('')
@@ -576,7 +576,6 @@ export function InvoiceModal({ business, initialCustomerId = '', onClose }) {
   const [invoiceDate, setInvoiceDate] = useState(() => localDate())
   const [dueDate, setDueDate] = useState(() => localDate(new Date(Date.now() + 7 * 86400000)))
   const [paymentTerms, setPaymentTerms] = useState('Net 7 Days')
-  const [discount, setDiscount] = useState('0')
   const [notes, setNotes] = useState('Thank you for your business!')
   const [terms, setTerms] = useState('1. Payment is due within 7 days.\n2. Goods once sold cannot be returned.')
   const [invoice, setInvoice] = useState(null)
@@ -622,12 +621,20 @@ export function InvoiceModal({ business, initialCustomerId = '', onClose }) {
     }
   }, [onClose, saving])
 
-  const selectedProduct = products.find((product) => product.id === productId)
-  const selectedCustomer = customers.find((customer) => customer.id === customerId)
-  const saleQuantity = Number(quantity) || 0
-  const subtotal = (Number(selectedProduct?.selling_price) || 0) * saleQuantity
-  const discountAmount = Math.round(subtotal * Math.min(100, Math.max(0, Number(discount) || 0))) / 100
-  const total = subtotal - discountAmount
+  const selectedCustomer = customers.find(customer => customer.id === customerId)
+  const available = products.filter(product => product.quantity > 0 && !lines.some(line => line.product.id === product.id))
+  const { items, total, discountAmount } = calculateInvoice(lines)
+
+  function addProduct(id) {
+    const product = available.find(option => option.id === id)
+    if (!product) return
+    setLines(current => [...current, { product, quantity: '1', discount: '0' }])
+    setError('')
+  }
+
+  function editLine(id, changes) {
+    setLines(current => current.map(line => line.product.id === id ? { ...line, ...changes } : line))
+  }
 
   async function addCustomer() {
     if (!newCustomer.name.trim()) return
@@ -653,8 +660,9 @@ export function InvoiceModal({ business, initialCustomerId = '', onClose }) {
 
   async function createInvoice(event) {
     event.preventDefault()
-    if (!selectedProduct || saleQuantity < 1 || saleQuantity > selectedProduct.quantity) {
-      setError('Select a product and a valid quantity in stock.')
+    if (saving) return
+    if (!items.length || items.some(item => !Number.isInteger(item.quantity) || item.quantity < 1 || item.quantity > item.inventory_products.quantity)) {
+      setError('Add at least one product and check the quantities against available stock.')
       return
     }
     if (paymentStatus === 'partial' && (!Number.isFinite(Number(paidAmount)) || Number(paidAmount) <= 0 || Number(paidAmount) >= total || Math.abs(Number(paidAmount) * 100 - Math.round(Number(paidAmount) * 100)) > 0.000001)) {
@@ -663,49 +671,30 @@ export function InvoiceModal({ business, initialCustomerId = '', onClose }) {
     }
     setSaving(true)
     setError('')
-    const { data: order, error: orderError } = await supabase.rpc('record_sale', {
+    const { data: storedInvoice, error: invoiceError } = await supabase.rpc('record_invoice', {
       p_business_id: business.id,
-      p_product_id: selectedProduct.id,
-      p_quantity: saleQuantity,
       p_customer_id: customerId || null,
-      p_payment_status: paymentStatus,
-      p_paid_amount: paymentStatus === 'paid' ? total : paymentStatus === 'unpaid' ? 0 : Number(paidAmount) || 0,
+      p_items: items.map(({ inventory_products, quantity, unit_price, discount }) => ({
+        product_id: inventory_products.id, quantity, unit_price, discount,
+      })),
+      p_invoice: {
+        payment_status: paymentStatus,
+        paid_amount: paymentStatus === 'partial' ? Number(paidAmount) : null,
+        invoice_number: invoiceNumber,
+        invoice_date: invoiceDate,
+        due_date: dueDate || null,
+        payment_terms: paymentTerms,
+        invoice_notes: notes,
+        invoice_terms: terms,
+      },
     })
-    if (orderError) {
-      setError(orderError.message)
-      setSaving(false)
-      return
-    }
-    let savedOrder = order
-    if (discountAmount > 0) {
-      const { data: updatedOrder, error: discountError } = await supabase.from('sales_orders').update({
-        subtotal,
-        total,
-        paid_amount: paymentStatus === 'paid' ? total : Number(paidAmount) || 0,
-      }).eq('id', order.id).select().single()
-      if (discountError) {
-        setError(discountError.message)
-        setSaving(false)
-        return
-      }
-      savedOrder = updatedOrder
-    }
-    const { data: storedInvoice, error: invoiceError } = await supabase.from('sales_orders').update({
-      invoice_number: invoiceNumber,
-      invoice_date: invoiceDate,
-      due_date: dueDate || null,
-      payment_terms: paymentTerms,
-      discount_amount: discountAmount,
-      invoice_notes: notes,
-      invoice_terms: terms,
-    }).eq('id', savedOrder.id).select().single()
     if (invoiceError) {
       setError(invoiceError.message)
       setSaving(false)
       return
     }
     setDesignText({ businessName: business.name || 'OPULIT', title: 'INVOICE', notes, terms })
-    setInvoice({ order: storedInvoice, product: selectedProduct, quantity: saleQuantity, customer: selectedCustomer, invoiceNumber, invoiceDate, dueDate, paymentTerms, discountAmount, notes, terms })
+    setInvoice({ order: storedInvoice, items, customer: selectedCustomer, invoiceNumber })
     setSaving(false)
   }
 
@@ -797,9 +786,31 @@ export function InvoiceModal({ business, initialCustomerId = '', onClose }) {
               </div>
             </InvoiceFormSection>
             <InvoiceFormSection number="3" title="Add Products">
-              <label className="invoice-wide-field"><span>Product</span><select required value={productId} onChange={(event) => setProductId(event.target.value)}><option value="">Search products by name or SKU...</option>{products.map((product) => <option value={product.id} key={product.id}>{product.name} ({product.quantity} in stock)</option>)}</select></label>
-              {selectedProduct && <div className="invoice-product-row"><span className="invoice-product-thumb">{selectedProduct.image_url ? <img src={selectedProduct.image_url} alt="" /> : <Package size={14} />}</span><strong className="invoice-product-name">{selectedProduct.name}<small>SKU: {selectedProduct.sku || 'Not set'}</small></strong><span className="invoice-product-price">{formatCurrency(selectedProduct.selling_price)}</span><label className="invoice-product-quantity"><span>Quantity</span><input aria-label="Product quantity" min="1" max={selectedProduct.quantity} type="number" value={quantity} onChange={(event) => setQuantity(event.target.value)} /></label><label className="invoice-discount"><span>Discount</span><input aria-label="Discount percentage" min="0" max="100" type="number" value={discount} onChange={(event) => setDiscount(event.target.value)} />%</label><strong className="invoice-product-total">{formatCurrency(total)}</strong></div>}
-              {selectedProduct && <p className="invoice-add-product">+ Add Product</p>}
+              {items.map(({ inventory_products: product, lineTotal }, index) => (
+                <div className="invoice-product-row invoice-line" key={product.id}>
+                  <span className="invoice-product-thumb">{product.image_url ? <img src={product.image_url} alt="" /> : <Package size={14} />}</span>
+                  <strong className="invoice-product-name">{product.name}<small>{product.sku && product.sku + ' / '}{product.quantity} in stock</small></strong>
+                  <span className="invoice-product-price">{formatCurrency(product.selling_price)}</span>
+                  <label className="invoice-product-quantity"><span>Qty</span>
+                    <input aria-label={'Quantity for ' + product.name} required min="1" max={product.quantity} type="number" value={lines[index].quantity} onChange={event => editLine(product.id, { quantity: event.target.value })} />
+                  </label>
+                  <label className="invoice-discount"><span>Discount</span>
+                    <input aria-label={'Discount percentage for ' + product.name} min="0" max="100" type="number" value={lines[index].discount} onChange={event => editLine(product.id, { discount: event.target.value })} />%
+                  </label>
+                  <strong className="invoice-product-total">{formatCurrency(lineTotal)}</strong>
+                  <button type="button" className="invoice-remove-line" aria-label={'Remove ' + product.name} onClick={() => setLines(current => current.filter(line => line.product.id !== product.id))}><X size={15} /></button>
+                </div>
+              ))}
+              <label className="invoice-wide-field"><span>{lines.length ? 'Add another product' : 'Product'}</span>
+                <select required={!lines.length} disabled={!available.length || saving} value="" onChange={event => addProduct(event.target.value)}>
+                  <option value="" disabled>{available.length ? 'Select a product to add' : lines.length ? 'All available products added' : 'No products in stock'}</option>
+                  {available.map(product => <option value={product.id} key={product.id}>{product.name}{product.sku && ' / ' + product.sku} ({product.quantity} in stock)</option>)}
+                </select>
+              </label>
+              {items.length > 0 && <div className="invoice-address" aria-live="polite">
+                <span>{items.length} {items.length === 1 ? 'product' : 'products'}{discountAmount > 0 && ' / Discount ' + formatCurrency(discountAmount)}</span>
+                <strong>Total {formatCurrency(total)}</strong>
+              </div>}
             </InvoiceFormSection>
             <InvoiceFormSection number="4" title="Payment">
               <div className="invoice-form-grid">
@@ -828,7 +839,7 @@ export function InvoiceModal({ business, initialCustomerId = '', onClose }) {
             paperRef={invoicePaperRef}
             business={business}
             order={{ ...invoice.order, customers: invoice.customer }}
-            items={[{ inventory_products: invoice.product, quantity: invoice.quantity, unit_price: invoice.product.selling_price }]}
+            items={invoice.items}
             design={designText}
             style={{ '--invoice-accent': invoiceAccent, fontFamily: designFont === 'times' ? 'Georgia, serif' : designFont === 'courier' ? 'monospace' : 'Arial, sans-serif' }}
           />
