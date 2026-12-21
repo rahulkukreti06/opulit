@@ -4,3 +4,29 @@
 .pwa-offline h1 { margin: 0; font-size: 22px; letter-spacing: -.03em; }
 .pwa-offline p { margin: 10px 0 20px; color: #68645f; font-size: 14px; line-height: 1.5; }
 .pwa-offline button { border: 0; border-radius: 8px; background: #171819; color: white; cursor: pointer; padding: 10px 16px; font: inherit; font-size: 13px; font-weight: 650; }
+.pwa-update {
+  position: fixed;
+  z-index: 12000;
+  right: 16px;
+  bottom: calc(16px + env(safe-area-inset-bottom));
+  width: min(330px, calc(100vw - 32px));
+  box-sizing: border-box;
+  padding: 17px;
+  border: 1px solid #dedfe1;
+  border-radius: 14px;
+  background: #fff;
+  color: #18191b;
+  box-shadow: 0 8px 32px #0002;
+  font: 14px/1.45 Inter, system-ui, sans-serif;
+}
+.pwa-update p { margin: 4px 0 14px; font-size: 13px; opacity: .75; }
+.pwa-update-actions { display: flex; gap: 8px; justify-content: flex-end; }
+.pwa-update button { padding: 8px 16px; border: 0; border-radius: 8px; font: inherit; font-weight: 550; color: inherit; background: transparent; cursor: pointer; }
+.pwa-update button:first-child:hover { background: #8882; }
+.pwa-update button:last-child { background: #18191b; color: white; }
+.pwa-update button:disabled { opacity: .55; cursor: default; }
+[data-dashboard-theme="dark"] .pwa-update { background: #202123; color: #f7f8f9; border-color: #383a3d; }
+[data-dashboard-theme="dark"] .pwa-update button:last-child { background: #f7f8f9; color: #18191b; }
+@media (max-width: 700px) {
+  .pwa-update { bottom: calc(76px + env(safe-area-inset-bottom)); }
+}

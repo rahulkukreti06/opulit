@@ -1,12 +1,10 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { registerSW } from 'virtual:pwa-register'
 import { updateSafety } from './updateSafety'
+import { watchUpdates } from './updatePrompt'
 import './pwa.css'
 
 const PwaContext = createContext({ canInstall: false, install: () => {}, installHelp: '', isInstalled: false })
-const UPDATE_INTERVAL = 5 * 60 * 1000
-const IDLE_BEFORE_APPLY = 12 * 1000
-
 function standalone() {
   return window.matchMedia?.('(display-mode: standalone)').matches || window.navigator.standalone === true
 }
@@ -24,47 +22,13 @@ export function PwaProvider({ children }) {
   const [installHelp, setInstallHelp] = useState('')
   const [offline, setOffline] = useState(() => typeof navigator !== 'undefined' && !navigator.onLine)
   const [safe, setSafe] = useState(updateSafety.isSafe())
-  const updateAvailable = useRef(false)
-  const controllerChanged = useRef(false)
-  const updateServiceWorker = useRef(() => {})
-  const applyTimer = useRef(null)
-
-  const safelyReload = useCallback(() => {
-    if (!updateAvailable.current || !updateSafety.isSafe() || document.visibilityState !== 'visible') return
-    const lastReload = Number(sessionStorage.getItem('opulit-pwa-reload-at') || 0)
-    if (Date.now() - lastReload < 10000) return
-    sessionStorage.setItem('opulit-pwa-reload-at', String(Date.now()))
-    if (controllerChanged.current) {
-      controllerChanged.current = false
-      window.location.reload()
-      return
-    }
-    updateAvailable.current = false
-    updateServiceWorker.current(true)
-  }, [])
-
-  const reloadAfterControllerChange = useCallback(() => {
-    // A different tab may have activated the waiting worker. Let each tab wait
-    // for its own safe point before reloading into the newly controlled shell.
-    updateAvailable.current = true
-    controllerChanged.current = true
-    if (!updateSafety.isSafe() || document.visibilityState !== 'visible') return
-    const lastReload = Number(sessionStorage.getItem('opulit-pwa-reload-at') || 0)
-    if (Date.now() - lastReload < 10000) return
-    sessionStorage.setItem('opulit-pwa-reload-at', String(Date.now()))
-    window.location.reload()
-  }, [])
-
-  const queueSafeActivation = useCallback(() => {
-    window.clearTimeout(applyTimer.current)
-    if (!updateAvailable.current || !updateSafety.isSafe()) return
-    applyTimer.current = window.setTimeout(safelyReload, IDLE_BEFORE_APPLY)
-  }, [safelyReload])
+  const [prompt, setPrompt] = useState(null)
+  const updates = useRef(null)
 
   useEffect(() => {
-    const unregisterSafety = updateSafety.subscribe((state) => {
-      setSafe(!state.busy && !state.dirty)
-      if (!state.busy && !state.dirty) queueSafeActivation()
+    const unregisterSafety = updateSafety.subscribe(({ busy, dirty }) => {
+      setSafe(!busy && !dirty)
+      if (!busy && !dirty) updates.current?.resume()
     })
     const onBeforeInstall = (event) => { event.preventDefault(); setDeferredPrompt(event); setInstallHelp('') }
     const onInstalled = () => { setInstalled(standalone()); setDeferredPrompt(null); setInstallHelp('Opulit is installed. Open it from your device’s apps.') }
@@ -75,37 +39,23 @@ export function PwaProvider({ children }) {
     window.addEventListener('online', onOnline)
     window.addEventListener('offline', onOffline)
     return () => {
-      unregisterSafety(); window.clearTimeout(applyTimer.current)
+      unregisterSafety()
       window.removeEventListener('beforeinstallprompt', onBeforeInstall)
       window.removeEventListener('appinstalled', onInstalled)
       window.removeEventListener('online', onOnline)
       window.removeEventListener('offline', onOffline)
     }
-  }, [queueSafeActivation])
+  }, [])
 
   useEffect(() => {
-    let registration
-    const check = () => registration?.update().catch(() => {})
-    const onVisible = () => { if (document.visibilityState === 'visible') { check(); queueSafeActivation() } }
-    const onFocus = () => { check(); queueSafeActivation() }
-    const update = registerSW({
-      immediate: true,
-      onNeedRefresh() { updateAvailable.current = true; queueSafeActivation() },
-      onRegisteredSW(_url, registered) { registration = registered; check() },
-      onRegisterError(error) { console.warn('PWA registration failed', error) },
+    const watcher = watchUpdates({
+      register: registerSW, workers: navigator.serviceWorker, page: document, browser: window,
+      isSafe: updateSafety.isSafe, show: setPrompt,
+      release: import.meta.env.PROD && import.meta.env.OPULIT_RELEASE,
     })
-    updateServiceWorker.current = update
-    const interval = window.setInterval(check, UPDATE_INTERVAL)
-    document.addEventListener('visibilitychange', onVisible)
-    window.addEventListener('focus', onFocus)
-    navigator.serviceWorker?.addEventListener('controllerchange', reloadAfterControllerChange)
-    return () => {
-      window.clearInterval(interval)
-      document.removeEventListener('visibilitychange', onVisible)
-      window.removeEventListener('focus', onFocus)
-      navigator.serviceWorker?.removeEventListener('controllerchange', reloadAfterControllerChange)
-    }
-  }, [queueSafeActivation, reloadAfterControllerChange])
+    updates.current = watcher
+    return () => watcher.dispose()
+  }, [])
 
   const install = useCallback(async () => {
     if (!deferredPrompt) { setInstallHelp(installInstructions()); return }
@@ -120,7 +70,21 @@ export function PwaProvider({ children }) {
   }, [deferredPrompt])
 
   const value = useMemo(() => ({ canInstall: Boolean(deferredPrompt), install, installHelp, isInstalled, safe }), [deferredPrompt, install, installHelp, isInstalled, safe])
-  return <PwaContext.Provider value={value}>{offline ? <OfflineScreen /> : children}</PwaContext.Provider>
+  return <PwaContext.Provider value={value}>
+    {offline ? <OfflineScreen /> : children}
+    {!offline && prompt && <aside className="pwa-update" aria-label="Opulit update">
+      <div role="status">
+        <strong>A new version of Opulit is ready</strong>
+        <p>{!safe ? 'Finish your current task before reloading.' : prompt === 'retry' ? 'The automatic update didn’t finish. Reload to try again.' : 'Loading the latest version…'}</p>
+      </div>
+      <div className="pwa-update-actions">
+        <button type="button" disabled={prompt === 'applying'} onClick={() => updates.current.later()}>Later</button>
+        <button type="button" disabled={!safe || prompt === 'applying'} onClick={() => updates.current.reload()}>
+          {prompt === 'applying' ? 'Reloading...' : 'Reload'}
+        </button>
+      </div>
+    </aside>}
+  </PwaContext.Provider>
 }
 
 function OfflineScreen() {

@@ -1,11 +1,23 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import { VitePWA } from 'vite-plugin-pwa'
+import { randomUUID } from 'node:crypto'
+
+const release = randomUUID()
 
 // https://vite.dev/config/
 export default defineConfig({
+  define: { 'import.meta.env.OPULIT_RELEASE': JSON.stringify(release) },
   plugins: [
     react(),
+    {
+      name: 'opulit-release',
+      apply: 'build',
+      generateBundle() {
+        // JSON stays outside the service worker's precache.
+        this.emitFile({ type: 'asset', fileName: 'version.json', source: JSON.stringify({ release }) })
+      },
+    },
     VitePWA({
       registerType: 'prompt',
       includeAssets: ['opulit-icon-192.png', 'opulit-icon-512.png', 'apple-touch-icon.png'],
