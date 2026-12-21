@@ -1,15 +1,13 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { ArrowDownRight, ArrowRight, ArrowUpRight, ChevronDown, CreditCard, Dumbbell, FileText, IndianRupee, LogOut, MoreHorizontal, Package, ReceiptText, Scissors, Search, ShoppingCart, Stethoscope, Store, UserRound, Users, UsersRound, X } from 'lucide-react'
+import { ArrowDownRight, ArrowRight, ArrowUpRight, CreditCard, Dumbbell, FileText, IndianRupee, MoreHorizontal, Package, ReceiptText, Scissors, ShoppingCart, Stethoscope, Store, UserRound, Users, UsersRound, X } from 'lucide-react'
 import { useAuth } from '../context/useAuth'
 import { supabase } from '../lib/supabase'
 import { isInvoiceOverdue } from '../lib/invoiceStatus'
 import { rememberBusinessId } from '../hooks/useBusinessLookup'
 import DashboardSidebar from './DashboardSidebar'
 import DashboardHeader from './DashboardHeader'
-import DashboardHelp from './DashboardHelp'
-import DashboardAlerts from './DashboardAlerts'
 import DashboardFooter from './DashboardFooter'
 import FeatureComingSoonModal from './FeatureComingSoonModal'
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
@@ -53,7 +51,7 @@ function StatCardChart({ data, accent }) {
 const dashboardPageCache = new Map()
 
 export default function Dashboard() {
-  const { user, signOut } = useAuth()
+  const { user } = useAuth()
   const cached = dashboardPageCache.get(user.id)
   const navigate = useNavigate()
   const location = useLocation()
@@ -64,8 +62,6 @@ export default function Dashboard() {
   const [stepIndex, setStepIndex] = useState(0)
   const [onboarding, setOnboarding] = useState(initialOnboarding)
   const [otherDetails, setOtherDetails] = useState({ businessType: '', role: '' })
-  const [profileMenuOpen, setProfileMenuOpen] = useState(false)
-  const profileMenuRef = useRef(null)
   const [showActivityModal, setShowActivityModal] = useState(false)
   const [showInvoiceModal, setShowInvoiceModal] = useState(false)
 
@@ -78,27 +74,6 @@ export default function Dashboard() {
   const [selectedInvoice, setSelectedInvoice] = useState(null)
   const [orders, setOrders] = useState(() => cached?.orders ?? [])
   const [orderItems, setOrderItems] = useState(() => cached?.orderItems ?? [])
-  const [mobileSearchOpen, setMobileSearchOpen] = useState(false)
-  const [searchQuery, setSearchQuery] = useState('')
-
-  useEffect(() => {
-    if (!profileMenuOpen) return
-
-    function closeProfileMenu(event) {
-      if (event.key === 'Escape' || ((event.type === 'pointerdown' || event.type === 'click') && !profileMenuRef.current?.contains(event.target))) {
-        setProfileMenuOpen(false)
-      }
-    }
-
-    document.addEventListener('pointerdown', closeProfileMenu, true)
-    document.addEventListener('click', closeProfileMenu, true)
-    document.addEventListener('keydown', closeProfileMenu)
-    return () => {
-      document.removeEventListener('pointerdown', closeProfileMenu, true)
-      document.removeEventListener('click', closeProfileMenu, true)
-      document.removeEventListener('keydown', closeProfileMenu)
-    }
-  }, [profileMenuOpen])
   const [searchData, setSearchData] = useState(() => cached?.searchData ?? { customers: [], products: [] })
   const [comingSoonFeature, setComingSoonFeature] = useState(null)
   const [revenueRange, setRevenueRange] = useState('30d')
@@ -316,7 +291,6 @@ export default function Dashboard() {
     setSaving(false)
   }
 
-  async function handleSignOut() { await signOut(); navigate('/login', { replace: true }) }
 
   const getGreeting = () => {
     const hour = new Date().getHours()
@@ -326,8 +300,6 @@ export default function Dashboard() {
   }
 
   const getDisplayName = () => user.user_metadata?.full_name || user.email?.split('@')[0] || 'User'
-  const googleAvatar = user?.user_metadata?.avatar_url || user?.user_metadata?.picture || user?.avatar_url || null
-  const userInitial = (getDisplayName().trim().charAt(0) || 'U').toUpperCase()
 
   const metrics = analytics || {
     revenue: { value: 0, delta: 0 }, previousRevenue: 0, orders: { value: 0, delta: 0, units: 0 },
@@ -414,13 +386,6 @@ export default function Dashboard() {
   }
 
   const activityItems = analytics?.activityItems || []
-  const searchTerm = searchQuery.trim().toLowerCase()
-  const searchResults = searchTerm ? [
-    ...searchData.customers.map((item) => ({ id: item.id, label: item.name, type: 'Customer', path: '/dashboard/customers' })),
-    ...searchData.products.map((item) => ({ id: item.id, label: item.name, type: 'Product', path: '/dashboard/inventory' })),
-    ...orders.map((item) => ({ id: item.id, label: item.invoice_number || `INV-${item.id.slice(0, 4).toUpperCase()}`, type: 'Invoice', path: '/dashboard/billing' })),
-  ].filter((item) => item.label?.toLowerCase().includes(searchTerm)).slice(0, 10) : []
-  const searchDropdown = searchTerm && <div className="dashboard-global-results" role="status">{searchResults.length ? searchResults.map((item) => <button key={`${item.type}-${item.id}`} type="button" onClick={() => { setSearchQuery(''); setMobileSearchOpen(false); navigate(`${item.path}?search=${encodeURIComponent(item.label)}`) }}><span>{item.label}</span><small>{item.type}</small></button>) : <p>No matching customers, products, or invoices.</p>}</div>
 
   const openActivityInvoice = (item) => {
     if (item.invoiceId) {
@@ -493,26 +458,7 @@ export default function Dashboard() {
     {loading ? <DashboardSkeleton /> : businesses.length === 0 ? <section className="dashboard-content onboarding-content"><Onboarding onboarding={onboarding} otherDetails={otherDetails} stepIndex={stepIndex} error={error} saving={saving} onChange={updateOnboarding} onOtherChange={updateOtherDetail} onBack={() => setStepIndex((current) => current - 1)} onNext={() => stepIndex === onboardingSteps.length - 1 ? finishOnboarding() : setStepIndex((current) => current + 1)} canContinue={canContinue()} /><DashboardFooter /></section> : <div className="dashboard-workspace">
       <DashboardSidebar />
       <section className="dashboard-main">
-        <header className="dashboard-header">
-          <div className="dashboard-global-search"><label className="dashboard-search">
-            <Search size={18} strokeWidth={2.2} aria-hidden="true" />
-            <input type="search" value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} onKeyDown={(event) => { if (event.key === 'Escape') setSearchQuery('') }} placeholder="Search customers, products, invoices..." aria-label="Search customers, products, invoices" />
-          </label>{!mobileSearchOpen && searchDropdown}</div>
-          {mobileSearchOpen && <div className="dashboard-mobile-search-overlay"><label className="dashboard-mobile-search"><Search size={18} strokeWidth={2.2} aria-hidden="true" /><input type="search" autoFocus value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} onKeyDown={(event) => { if (event.key === 'Escape') { setMobileSearchOpen(false); setSearchQuery('') } }} placeholder="Search customers, products, invoices..." aria-label="Search customers, products, invoices" /><button type="button" aria-label="Close search" onClick={() => { setMobileSearchOpen(false); setSearchQuery('') }}><X size={18} strokeWidth={2.2} /></button></label>{searchDropdown}</div>}
-          <div className="dashboard-header-actions">
-            <button className="dashboard-mobile-search-button" type="button" aria-label="Open search" onClick={() => setMobileSearchOpen(true)}><Search size={20} strokeWidth={2} /></button>
-            <DashboardAlerts />
-            <DashboardHelp />
-            <div className="dashboard-profile" ref={profileMenuRef}>
-              <button className="dashboard-profile-button" type="button" aria-expanded={profileMenuOpen} aria-haspopup="menu" onClick={() => setProfileMenuOpen((isOpen) => !isOpen)}>
-                {googleAvatar ? <img src={googleAvatar} alt="Profile" className="dashboard-avatar dashboard-avatar-image" /> : <span className="dashboard-avatar" aria-hidden="true">{userInitial}</span>}
-                <span className="dashboard-profile-name">{getDisplayName()}</span>
-                <ChevronDown size={16} strokeWidth={2} aria-hidden="true" />
-              </button>
-              {profileMenuOpen && <div className="dashboard-profile-menu" role="menu"><button type="button" role="menuitem" onClick={handleSignOut}><LogOut size={14} strokeWidth={2} aria-hidden="true" />Log out</button></div>}
-            </div>
-          </div>
-        </header>
+        <DashboardHeader searchData={{ ...searchData, invoices: orders }} />
         <div className="dashboard-content dashboard-content-hero">
           <div className="dashboard-greeting-wrap">
             <h1 className="dashboard-greeting-script" aria-label={`${getGreeting()}, ${getDisplayName()}`}><span aria-hidden="true">{`${getGreeting()}, ${getDisplayName()}`.split(' ').map((word, wordIndex, words) => <span className="greeting-word" key={`${wordIndex}-${word}`}>{Array.from(word).map((letter, letterIndex) => <span className="greeting-letter" style={{ '--letter-index': words.slice(0, wordIndex).reduce((count, part) => count + Array.from(part).length + 1, 0) + letterIndex }} key={letterIndex}>{letter}</span>)}{wordIndex < words.length - 1 ? '\u00a0' : ''}</span>)} <span className="greeting-wave">👋</span></span></h1>
