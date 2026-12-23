@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { BarChart3, ChevronRight, CreditCard, Download, Ellipsis, FileText, House, LayoutDashboard, Package, Settings, UserRound, Users, X } from 'lucide-react'
+import { BarChart3, ChevronRight, CreditCard, Download, Ellipsis, FileText, House, LayoutDashboard, Package, RefreshCw, Settings, UserRound, Users, X } from 'lucide-react'
 import FeatureComingSoonModal from './FeatureComingSoonModal'
 import { usePwa } from '../pwa/PwaProvider'
 
@@ -10,7 +10,7 @@ export default function DashboardMobileNav() {
   const [moreOpen, setMoreOpen] = useState(false)
   const [comingSoonFeature, setComingSoonFeature] = useState(null)
   const installHelpRef = useRef(null)
-  const { install, installHelp, isInstalled } = usePwa()
+  const { install, installHelp, isInstalled, reloadApp } = usePwa()
 
   useEffect(() => {
     if (moreOpen && installHelp) installHelpRef.current?.scrollIntoView({ block: 'nearest' })
@@ -141,6 +141,11 @@ export default function DashboardMobileNav() {
                   </button>
                 )
               })}
+              <button type="button" onClick={() => { setMoreOpen(false); reloadApp() }}>
+                <RefreshCw size={19} strokeWidth={1.8} aria-hidden="true" />
+                <span>Reload Opulit</span>
+                <ChevronRight size={16} strokeWidth={1.8} aria-hidden="true" />
+              </button>
             </nav>
             {installHelp && <p ref={installHelpRef} className="dashboard-mobile-install-help" role="status">{installHelp}</p>}
           </aside>

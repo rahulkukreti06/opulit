@@ -7,6 +7,7 @@ import { getPricingForRegion, getRegionalPricing } from './regionalPricing'
 import { useAuth } from './context/useAuth'
 import { supabase } from './lib/supabase'
 import { invalidateBusinessEntitlements } from './hooks/useEntitlements'
+import { updateSafety } from './pwa/updateSafety'
 
 gsap.registerPlugin(ScrollTrigger)
 
@@ -86,6 +87,8 @@ export default function Pricing(){
 
         setPaymentLoading(true)
         setPaymentStatus('')
+        // Razorpay can keep a hidden iframe mounted even when checkout is idle.
+        const finishCheckout = updateSafety.begin(Symbol('razorpay-checkout'))
 
         try {
             const subscriptionResponse = await fetch('/api/create-subscription', {
@@ -130,24 +133,27 @@ export default function Pricing(){
                         setPaymentStatus(error.message)
                     } finally {
                         setPaymentLoading(false)
+                        finishCheckout()
                     }
                 },
                 modal: {
                     ondismiss: () => {
                         setPaymentLoading(false)
                         setPaymentStatus('Payment cancelled.')
+                        finishCheckout()
                     },
                 },
                 theme: { color: '#424242' },
             })
             checkout.on('payment.failed', (response) => {
-                setPaymentLoading(false)
+                // The modal can stay open for a retry. Wait for dismissal or verification.
                 setPaymentStatus(response.error?.description || 'Payment failed. Please try again.')
             })
             checkout.open()
         } catch (error) {
             setPaymentLoading(false)
             setPaymentStatus(error.message)
+            finishCheckout()
         }
     }
 

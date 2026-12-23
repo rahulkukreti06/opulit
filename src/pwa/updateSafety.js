@@ -45,10 +45,6 @@ if (typeof window !== 'undefined') {
     for (const [form, id] of formIds) {
       if (!form.isConnected) { formIds.delete(form); updateSafety.setDirty(id, false) }
     }
-    // Razorpay checkout is rendered in an iframe; never activate an update over it.
-    const checkoutOpen = Boolean(document.querySelector('iframe[src*="razorpay"], .razorpay-container'))
-    if (checkoutOpen) updateSafety.begin('razorpay-checkout')
-    else updateSafety.end('razorpay-checkout')
   })
   observer.observe(document.documentElement, { childList: true, subtree: true })
 }

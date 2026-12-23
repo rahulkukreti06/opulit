@@ -5,7 +5,8 @@ export function watchUpdates({ register, workers, page, browser, isSafe, show, r
   let pending
   let latest
   let disposed = false
-  let checking = false
+  let lastCheck = -Infinity
+  let requested = false
   let manualActivation = false
   let phase = 'idle'
   let timer
@@ -15,6 +16,7 @@ export function watchUpdates({ register, workers, page, browser, isSafe, show, r
     if (disposed) return
     browser.clearTimeout(timer)
     phase = 'failed'
+    requested = false
     show('retry')
   }
 
@@ -39,21 +41,60 @@ export function watchUpdates({ register, workers, page, browser, isSafe, show, r
   }
 
   function resume(manual = false) {
-    if (!canApply() || phase === 'reloading' || phase === 'activating') return
+    if (disposed || ['reloading', 'activating', 'checking'].includes(phase)) return
     if (!manual && (phase === 'failed' || phase === 'later')) return
+    if (!canApply()) {
+      if (!isSafe() && (requested || latest || registration?.waiting || pending)) {
+        browser.clearTimeout(timer)
+        phase = 'paused'
+        show('paused')
+      }
+      return
+    }
+    if (phase === 'paused') {
+      phase = 'idle'
+      show(null)
+      if (requested) return requestReload()
+    }
     if (registration?.waiting) {
       manualActivation = manual
       pending = registration.waiting
       start('activating')
-      activate().catch(() => { if (phase === 'activating') fallback() })
+      if (manual && pending.postMessage) {
+        pending.postMessage({ type: 'SKIP_WAITING' })
+      } else {
+        activate().catch(() => { if (phase === 'activating') fallback() })
+      }
     } else if (pending && pending === workers?.controller) {
       reload(manual)
+    } else if (manual && registration?.installing) {
+      start('downloading')
     } else if (manual || (latest && !controller)) {
       reload(manual)
     } else if (latest && phase === 'idle') {
       // Allow the new worker time to download and precache the release.
       start('downloading')
     }
+  }
+
+  async function requestReload() {
+    if (disposed || ['activating', 'checking', 'reloading'].includes(phase)) return
+    requested = true
+    browser.clearTimeout(timer)
+    phase = 'idle'
+    if (!canApply()) return resume(true)
+    show('applying')
+    if (registration?.waiting || (pending && pending === controller)) return resume(true)
+    start('checking')
+    try {
+      registration ??= await workers?.getRegistration?.()
+      await registration?.update()
+    } catch {
+      // A normal navigation is still useful if registration is unavailable.
+    }
+    if (disposed || phase !== 'checking') return
+    phase = 'idle'
+    resume(true)
   }
 
   function controlled() {
@@ -72,7 +113,7 @@ export function watchUpdates({ register, workers, page, browser, isSafe, show, r
   async function checkRelease() {
     if (!release) return
     try {
-      const response = await browser.fetch('/version.json', { cache: 'no-store' })
+      const response = await browser.fetch('/version.json?from=' + encodeURIComponent(release), { cache: 'no-store' })
       if (!response.ok || disposed) return
       const data = await response.json()
       if (disposed || typeof data.release !== 'string') return
@@ -86,40 +127,36 @@ export function watchUpdates({ register, workers, page, browser, isSafe, show, r
   async function check() {
     if (disposed || page.visibilityState !== 'visible') return
     resume()
-    if (checking || phase === 'reloading') return
-    checking = true
-    try {
-      await Promise.all([checkRelease(), registration?.update().catch(() => {})])
-      resume()
-    } finally {
-      checking = false
-    }
+    if (phase === 'reloading' || Date.now() - lastCheck < 2000) return
+    lastCheck = Date.now()
+    // A stalled registration must not block future release checks.
+    void checkRelease()
+    if (registration) await registration.update().catch(() => {})
+    resume()
   }
 
   workers?.addEventListener('controllerchange', controlled)
   const activate = register({
     immediate: true,
     onRegisteredSW(_url, value) { registration = value; check() },
-    onNeedRefresh() { resume() },
+    onNeedRefresh() { resume(requested) },
     // controllerchange handles both local and cross-tab activation.
     onNeedReload() {},
     onRegisterError(error) { console.warn('PWA registration failed', error); check() },
   })
-  if (!workers) check()
+  check()
   const interval = browser.setInterval(check, 60_000)
   page.addEventListener('visibilitychange', check)
   browser.addEventListener('focus', check)
   browser.addEventListener('online', check)
+  browser.addEventListener('pageshow', check)
 
   return {
     resume,
-    reload() {
-      if (phase !== 'failed' || !canApply()) return
-      show('applying')
-      resume(true)
-    },
+    reload: requestReload,
     later() {
-      if (phase !== 'failed') return
+      if (phase !== 'failed' && phase !== 'paused') return
+      requested = false
       phase = 'later'
       show(null)
       timer = browser.setTimeout(fallback, 30 * 60_000)
@@ -132,6 +169,7 @@ export function watchUpdates({ register, workers, page, browser, isSafe, show, r
       page.removeEventListener('visibilitychange', check)
       browser.removeEventListener('focus', check)
       browser.removeEventListener('online', check)
+      browser.removeEventListener('pageshow', check)
     },
   }
 }

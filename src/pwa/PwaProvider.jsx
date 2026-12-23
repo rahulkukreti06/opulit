@@ -69,17 +69,18 @@ export function PwaProvider({ children }) {
     }
   }, [deferredPrompt])
 
-  const value = useMemo(() => ({ canInstall: Boolean(deferredPrompt), install, installHelp, isInstalled, safe }), [deferredPrompt, install, installHelp, isInstalled, safe])
+  const reloadApp = useCallback(() => updates.current?.reload(), [])
+  const value = useMemo(() => ({ canInstall: Boolean(deferredPrompt), install, installHelp, isInstalled, safe, reloadApp }), [deferredPrompt, install, installHelp, isInstalled, safe, reloadApp])
   return <PwaContext.Provider value={value}>
     {offline ? <OfflineScreen /> : children}
     {!offline && prompt && <aside className="pwa-update" aria-label="Opulit update">
       <div role="status">
-        <strong>A new version of Opulit is ready</strong>
-        <p>{!safe ? 'Finish your current task before reloading.' : prompt === 'retry' ? 'The automatic update didn’t finish. Reload to try again.' : 'Loading the latest version…'}</p>
+        <strong>{prompt === 'applying' ? 'Refreshing Opulit' : prompt === 'paused' ? 'Reload paused' : 'Update pending'}</strong>
+        <p>{!safe ? 'Finish your payment or save and close open forms to reload.' : prompt === 'retry' ? 'The update didn’t finish. Reload to try again.' : 'Checking for the latest version…'}</p>
       </div>
       <div className="pwa-update-actions">
         <button type="button" disabled={prompt === 'applying'} onClick={() => updates.current.later()}>Later</button>
-        <button type="button" disabled={!safe || prompt === 'applying'} onClick={() => updates.current.reload()}>
+        <button type="button" disabled={!safe || prompt === 'applying'} onClick={reloadApp}>
           {prompt === 'applying' ? 'Reloading...' : 'Reload'}
         </button>
       </div>

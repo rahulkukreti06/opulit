@@ -51,7 +51,7 @@ body:has(.feature-coming-soon-backdrop) { overflow: hidden; overscroll-behavior:
 .dashboard-workspace { display: grid; grid-template-columns: 224px minmax(0, 1fr); min-height: 100vh; background: #fff; align-items: start; }
 
 .dashboard-sidebar { position: sticky; top: 0; align-self: start; height: 100vh; border-right: 1px solid #ececec; background: #fff; padding: 22px 10px; box-sizing: border-box; }
-@media (min-width: 761px) { .dashboard-sidebar { display: flex; flex-direction: column; } }
+@media (min-width: 761px) { .dashboard-sidebar { display: flex; flex-direction: column; overflow-y: auto; } }
 
 .dashboard-sidebar-brand { padding: 0 10px; color: #121212; font-size: 20px; font-weight: 700; letter-spacing: .08em; }
 

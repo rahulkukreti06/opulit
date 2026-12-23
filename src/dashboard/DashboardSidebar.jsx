@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
-import { BarChart3, ChevronDown, CreditCard, FileText, LayoutDashboard, Package, Settings, Store, UserRound, Users } from 'lucide-react'
+import { BarChart3, ChevronDown, CreditCard, FileText, LayoutDashboard, Package, RefreshCw, Settings, Store, UserRound, Users } from 'lucide-react'
 import { NavLink } from 'react-router-dom'
 import { useAuth } from '../context/useAuth'
+import { usePwa } from '../pwa/PwaProvider'
 import { supabase } from '../lib/supabase'
 import FeatureComingSoonModal from './FeatureComingSoonModal'
 
@@ -18,6 +19,7 @@ const navigationItems = [
 
 export default function DashboardSidebar() {
   const { user } = useAuth()
+  const { reloadApp } = usePwa()
   const [business, setBusiness] = useState(null)
   const [comingSoonFeature, setComingSoonFeature] = useState(null)
 
@@ -49,6 +51,10 @@ export default function DashboardSidebar() {
         <Icon size={17} strokeWidth={1.8} aria-hidden="true" />
         <span>{label}</span>
       </button>)}
+      <button className="dashboard-sidebar-item" type="button" onClick={reloadApp}>
+        <RefreshCw size={17} strokeWidth={1.8} aria-hidden="true" />
+        <span>Reload Opulit</span>
+      </button>
     </nav>
     <button className="dashboard-business-switcher" type="button" aria-label={`Current business: ${businessName}`}>
       <span className="dashboard-business-icon"><Store size={16} strokeWidth={1.8} /></span>

@@ -65,7 +65,7 @@ test('check safety both before and after activation', t => {
   app.safe = false
   app.control()
   assert.equal(app.reloads, 0)
-  assert.equal(app.prompt, null)
+  assert.equal(app.prompt, 'paused')
   app.safe = true
   app.resume()
   assert.equal(app.reloads, 1)
@@ -93,7 +93,36 @@ test('a stale version without a waiting worker offers reload after the grace per
   assert.equal(app.prompt, null)
   app.timeout()
   assert.equal(app.prompt, 'retry')
-  app.reload()
+  await app.reload()
+  assert.equal(app.reloads, 1)
+})
+
+test('More can request a fresh reload without any update notification', async t => {
+  const app = setup(t)
+  await app.reload()
+  assert.equal(app.reloads, 1)
+})
+
+test('manual reload shows a paused notice and waits for outstanding work', async t => {
+  const app = setup(t)
+  app.safe = false
+  await app.reload()
+  assert.equal(app.prompt, 'paused')
+  assert.equal(app.reloads, 0)
+  app.safe = true
+  await app.resume()
+  assert.equal(app.reloads, 1)
+})
+
+test('a waiting update is visible even while automatic activation is blocked', t => {
+  const app = setup(t)
+  app.safe = false
+  app.offer()
+  assert.equal(app.prompt, 'paused')
+  app.safe = true
+  app.resume()
+  assert.equal(app.activations, 1)
+  app.control()
   assert.equal(app.reloads, 1)
 })
 
