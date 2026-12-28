@@ -43,7 +43,7 @@ Creates/extends the following tables:
 - `features` - Feature catalog (18 features defined)
 - `admin_roles` - Admin permissions (super_admin, admin)
 - `plan_features` - Plan-feature mapping with limits
-- `business_feature_overrides` - Individual feature grants/revokes
+- `business_feature_overrides` - Individual feature grants/revokes and per-business limits
 
 #### Extended Tables:
 - `plans` (renamed from `payment_plans`) - Added slug, description, billing_interval, is_active, regional_prices
@@ -96,6 +96,13 @@ plan becomes active or an admin grants a plan. It also recovers created plans
 that already have a captured or authorized payment, including payments in
 stored webhook events. Payment records are retained.
 
+### 6. Per-Business Feature Limits
+**File**: `supabase/business_feature_override_limits.sql`
+
+Run this after `paid_access_migration.sql`. It adds editable quota limits to
+business feature overrides and updates entitlement checks to honor those limits
+while preserving the active-paid-plan requirement.
+
 ---
 
 ## API Endpoints Created
@@ -143,6 +150,11 @@ stored webhook events. Payment records are retained.
 - **POST**: Create override
 - **PUT ?id=xxx`: Update override
 - **DELETE ?id=xxx**: Delete override
+
+Click a row in the Admin Panel's Subscriptions table to view its business, owner,
+effective plan, feature access, quota usage, and remaining limits. The detail
+view supports editing business information, subscriptions, and per-business
+feature overrides.
 
 #### `/api/admin-payments`
 - **GET**: List payment history for the admin dashboard
@@ -292,7 +304,10 @@ Run the migrations in Supabase SQL Editor in this order:
 -- Step 5: Keep only the current subscription
 -- Copy contents of supabase/current_subscription_only_migration.sql and run
 
--- Step 6: Assign super admin (after migration)
+-- Step 6: Add per-business feature limits
+-- Copy contents of supabase/business_feature_override_limits.sql and run
+
+-- Step 7: Assign super admin (after migration)
 -- Run the appropriate command from supabase/assign_super_admin.sql
 ```
 
@@ -408,6 +423,7 @@ feature entitlement in the client.
 - `supabase/subscription_system_migration.sql` - Main subscription system
 - `supabase/current_subscription_only_migration.sql` - Removes older subscription records
 - `supabase/paid_access_migration.sql` - Requires paid plan for feature access
+- `supabase/business_feature_override_limits.sql` - Adds per-business feature limits
 - `supabase/regional_pricing_migration.sql` - Regional pricing
 - `supabase/assign_super_admin.sql` - Super admin assignment
 - `api/_lib/entitlement.js` - Entitlement helper functions

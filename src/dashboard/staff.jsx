@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
+import { Link } from 'react-router-dom'
 import { CalendarDays, Check, ChevronDown, ChevronLeft, CircleDollarSign, Mail, MoreHorizontal, Pencil, Phone, Plus, Search, Trash2, UserRound, Users, X } from 'lucide-react'
 import { useAuth } from '../context/useAuth'
 import { supabase } from '../lib/supabase'
@@ -119,7 +120,10 @@ export default function Staff() {
       ? supabase.from('staff').update(values).eq('id', editingMember.id).eq('business_id', business.id)
       : supabase.from('staff').insert({ ...values, business_id: business.id })
     const { data, error: insertError } = await query.select().single()
-    if (insertError) setError(insertError.message)
+    if (insertError) {
+      const staffLimitReached = insertError.code === '23514' && insertError.message?.includes('max_employees')
+      setError(staffLimitReached ? 'staff_limit_reached' : insertError.message)
+    }
     else { setStaff((current) => editingMember ? current.map((member) => member.id === data.id ? data : member) : [data, ...current]); setForm(initialForm); setEditingMember(null); setModalOpen(false) }
     setSaving(false)
   }
@@ -150,7 +154,7 @@ export default function Staff() {
 }
 
 function Stat({ icon: Icon, tone, value, label, detail }) { return <article className={`staff-stat ${tone}`}><span className="staff-stat-icon"><Icon size={20} strokeWidth={2} /></span><div><span className="staff-stat-label">{label}</span><strong>{value}</strong><small>{detail}</small></div><span className="staff-stat-bars" aria-hidden="true"><i /><i /><i /><i /></span></article> }
-function StaffForm({ editing, error, form, setForm, saving, onClose, onSubmit }) { return createPortal(<div className="staff-modal-backdrop" onMouseDown={(event) => event.target === event.currentTarget && onClose()}><form className="staff-modal" onSubmit={onSubmit}><header><div><span className="staff-modal-eyebrow">{editing ? 'Staff profile' : 'New team member'}</span><h2>{editing ? 'Edit staff member' : 'Add staff member'}</h2><p>{editing ? 'Update your team member’s details.' : 'Set up a new person on your team.'}</p></div><button type="button" aria-label="Close" onClick={onClose}><X size={19} /></button></header><div className="staff-form-fields" data-lenis-prevent tabIndex={0}>{Object.entries({ name: 'Full name', role: 'Role', phone: 'Phone number', email: 'Email address', salary: 'Monthly salary', joined_at: 'Join date' }).map(([key, label]) => <label key={key}><span>{label}{key === 'name' && ' *'}</span><input required={key === 'name'} type={key === 'salary' ? 'number' : key === 'joined_at' ? 'date' : key === 'email' ? 'email' : 'text'} min={key === 'salary' ? 0 : undefined} value={form[key]} onChange={(event) => setForm((current) => ({ ...current, [key]: event.target.value }))} /></label>)}</div>{error && <p className="staff-error" role="alert">{error}</p>}<footer><button type="button" className="staff-secondary-button" onClick={onClose}>Cancel</button><button type="submit" className="staff-add-button" disabled={saving}>{saving ? 'Saving…' : editing ? 'Save changes' : 'Add Staff'}</button></footer></form></div>, document.body) }
+function StaffForm({ editing, error, form, setForm, saving, onClose, onSubmit }) { return createPortal(<div className="staff-modal-backdrop" onMouseDown={(event) => event.target === event.currentTarget && onClose()}><form className="staff-modal" onSubmit={onSubmit}><header><div><span className="staff-modal-eyebrow">{editing ? 'Staff profile' : 'New team member'}</span><h2>{editing ? 'Edit staff member' : 'Add staff member'}</h2><p>{editing ? 'Update your team member’s details.' : 'Set up a new person on your team.'}</p></div><button type="button" aria-label="Close" onClick={onClose}><X size={19} /></button></header><div className="staff-form-fields" data-lenis-prevent tabIndex={0}>{Object.entries({ name: 'Full name', role: 'Role', phone: 'Phone number', email: 'Email address', salary: 'Monthly salary', joined_at: 'Join date' }).map(([key, label]) => <label key={key}><span>{label}{key === 'name' && ' *'}</span><input required={key === 'name'} type={key === 'salary' ? 'number' : key === 'joined_at' ? 'date' : key === 'email' ? 'email' : 'text'} min={key === 'salary' ? 0 : undefined} value={form[key]} onChange={(event) => setForm((current) => ({ ...current, [key]: event.target.value }))} /></label>)}</div>{error === 'staff_limit_reached' ? <div className="staff-error" role="alert"><p>Your Professional plan includes up to 3 staff members.</p><Link to="/pricing">Upgrade to Enterprise to add more staff</Link></div> : error && <p className="staff-error" role="alert">{error}</p>}<footer><button type="button" className="staff-secondary-button" onClick={onClose}>Cancel</button><button type="submit" className="staff-add-button" disabled={saving}>{saving ? 'Saving…' : editing ? 'Save changes' : 'Add Staff'}</button></footer></form></div>, document.body) }
 function StaffDetails({ member, payments, unavailable, onClose }) {
   const [showAll, setShowAll] = useState(false)
   const [mobile, setMobile] = useState(() => window.matchMedia('(max-width: 700px)').matches)

@@ -3,6 +3,13 @@ import { checkIsSuperAdmin } from '../_lib/entitlement.js'
 
 export const config = { api: { bodyParser: true } }
 
+function validLimits(limits) {
+  return limits !== null &&
+    typeof limits === 'object' &&
+    !Array.isArray(limits) &&
+    Object.values(limits).every((value) => Number.isSafeInteger(value) && value >= 0)
+}
+
 /**
  * Admin API for business feature overrides
  *
@@ -69,7 +76,7 @@ export default async function handler(req, res) {
 
     // POST - Create override
     if (req.method === 'POST') {
-      const { business_id, feature_id, is_enabled, reason, expires_at } = req.body
+      const { business_id, feature_id, is_enabled, reason, expires_at, limits } = req.body
 
       if (!business_id || !feature_id) {
         return json(res, 400, { error: 'business_id and feature_id are required' })
@@ -83,6 +90,9 @@ export default async function handler(req, res) {
       if (expires_at && !Number.isFinite(Date.parse(expires_at))) {
         return json(res, 400, { error: 'Invalid override expiry date' })
       }
+      if (limits !== undefined && !validLimits(limits)) {
+        return json(res, 400, { error: 'limits must be a JSON object of non-negative integer limits' })
+      }
 
       const { data, error } = await admin
         .from('business_feature_overrides')
@@ -91,6 +101,7 @@ export default async function handler(req, res) {
             business_id,
             feature_id,
             is_enabled,
+            limits: limits || {},
             reason: reason.trim(),
             expires_at: expires_at || null,
             updated_at: new Date().toISOString(),
@@ -107,7 +118,7 @@ export default async function handler(req, res) {
 
     // PUT - Update override
     if (req.method === 'PUT' && id) {
-      const { is_enabled, reason, expires_at } = req.body
+      const { is_enabled, reason, expires_at, limits } = req.body
 
       if (is_enabled !== undefined && typeof is_enabled !== 'boolean') {
         return json(res, 400, { error: 'is_enabled must be a boolean' })
@@ -118,10 +129,14 @@ export default async function handler(req, res) {
       if (expires_at && !Number.isFinite(Date.parse(expires_at))) {
         return json(res, 400, { error: 'Invalid override expiry date' })
       }
+      if (limits !== undefined && !validLimits(limits)) {
+        return json(res, 400, { error: 'limits must be a JSON object of non-negative integer limits' })
+      }
 
       const updateData = { updated_at: new Date().toISOString() }
       if (is_enabled !== undefined) updateData.is_enabled = is_enabled
       updateData.reason = reason.trim()
+      if (limits !== undefined) updateData.limits = limits
       if (expires_at !== undefined) updateData.expires_at = expires_at || null
 
       const { data, error } = await admin

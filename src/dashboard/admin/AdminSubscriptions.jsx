@@ -60,6 +60,12 @@ export default function AdminSubscriptions() {
   const [showModal, setShowModal] = useState(false)
   const [modalType, setModalType] = useState(null)
   const [selectedItem, setSelectedItem] = useState(null)
+  const [businessDetailId, setBusinessDetailId] = useState(null)
+  const [businessDetail, setBusinessDetail] = useState(null)
+  const [detailLoading, setDetailLoading] = useState(false)
+  const [detailError, setDetailError] = useState('')
+  const [editingBusiness, setEditingBusiness] = useState(false)
+  const [businessForm, setBusinessForm] = useState({})
 
   // Form state
   const [formData, setFormData] = useState({})
@@ -173,6 +179,84 @@ export default function AdminSubscriptions() {
     }
   }
 
+  async function loadBusinessDetails(businessId) {
+    if (!businessId) return
+    setDetailLoading(true)
+    setDetailError('')
+    try {
+      const res = await adminFetch(adminApi('business_details', businessId))
+      const data = await res.json()
+      if (!res.ok) throw new Error(data.error || 'Failed to load business details')
+      setBusinessDetail(data)
+    } catch (err) {
+      setDetailError(err.message)
+    } finally {
+      setDetailLoading(false)
+    }
+  }
+
+  async function openBusinessDetails(subscription) {
+    const businessId = subscription.business_id || subscription.businesses?.id
+    if (!businessId) {
+      setError('This subscription is not linked to a business.')
+      return
+    }
+    setBusinessDetailId(businessId)
+    setBusinessDetail(null)
+    setEditingBusiness(false)
+    await loadBusinessDetails(businessId)
+  }
+
+  async function saveBusinessDetails() {
+    setSaving(true)
+    setDetailError('')
+    try {
+      const res = await adminFetch(adminApi('business_details', businessDetailId), {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(businessForm),
+      })
+      const data = await res.json()
+      if (!res.ok) throw new Error(data.error || 'Failed to update business')
+      setEditingBusiness(false)
+      await loadBusinessDetails(businessDetailId)
+      loadActiveTabData()
+    } catch (err) {
+      setDetailError(err.message)
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  function editBusinessFeature(feature) {
+    const override = feature.override || {
+      business_id: businessDetail.business.id,
+      feature_id: feature.id,
+      is_enabled: feature.hasAccess,
+      limits: feature.limit || {},
+      reason: '',
+      expires_at: null,
+    }
+    openModal('override', override)
+  }
+
+  async function resetBusinessFeature(feature) {
+    if (!feature.override?.id || !confirm('Remove this override and use the plan settings again?')) return
+    setSaving(true)
+    setDetailError('')
+    try {
+      const res = await adminFetch(adminApi('overrides', feature.override.id), { method: 'DELETE' })
+      const data = await res.json()
+      if (!res.ok) throw new Error(data.error || 'Failed to reset feature')
+      await loadBusinessDetails(businessDetailId)
+      loadActiveTabData()
+    } catch (err) {
+      setDetailError(err.message)
+    } finally {
+      setSaving(false)
+    }
+  }
+
   async function handleSave() {
     setSaving(true)
     setError('')
@@ -187,12 +271,12 @@ export default function AdminSubscriptions() {
 
       switch (modalType) {
         case 'subscription': {
-          const needsManualGrant = selectedItem && (
+          const needsManualGrant = selectedItem?.id && (
             selectedItem.plan_id !== formData.plan_id ||
             (formData.status === 'active' && !['active', 'authenticated'].includes(selectedItem.status))
           )
-          url = adminApi('subscriptions', selectedItem && !needsManualGrant ? selectedItem.id : undefined)
-          method = selectedItem && !needsManualGrant ? 'PUT' : 'POST'
+          url = adminApi('subscriptions', selectedItem?.id && !needsManualGrant ? selectedItem.id : undefined)
+          method = selectedItem?.id && !needsManualGrant ? 'PUT' : 'POST'
           break
         }
         case 'plan':
@@ -205,7 +289,7 @@ export default function AdminSubscriptions() {
           break
         case 'override':
           url = adminApi('overrides', selectedItem?.id)
-          method = selectedItem ? 'PUT' : 'POST'
+          method = selectedItem?.id ? 'PUT' : 'POST'
           break
         case 'plan_feature':
           url = adminApi('plan_features')
@@ -229,6 +313,9 @@ export default function AdminSubscriptions() {
       if (modalType === 'plan_feature' && typeof requestData.limits === 'string') {
         requestData.limits = requestData.limits ? JSON.parse(requestData.limits) : {}
       }
+      if (modalType === 'override' && typeof requestData.limits === 'string') {
+        requestData.limits = requestData.limits ? JSON.parse(requestData.limits) : {}
+      }
 
       const res = await adminFetch(url, {
         method,
@@ -244,6 +331,7 @@ export default function AdminSubscriptions() {
       setSelectedItem(null)
       setFormData({})
       loadActiveTabData()
+      if (businessDetailId) loadBusinessDetails(businessDetailId)
     } catch (err) {
       setError(err.message)
     } finally {
@@ -288,6 +376,7 @@ export default function AdminSubscriptions() {
       setShowModal(false)
       setSelectedItem(null)
       loadActiveTabData()
+      if (businessDetailId) loadBusinessDetails(businessDetailId)
     } catch (err) {
       setError(err.message)
     } finally {
@@ -302,7 +391,9 @@ export default function AdminSubscriptions() {
       ? {
           ...item,
           status: type === 'subscription' && item.status === 'created' ? 'active' : item.status,
-          limits: type === 'plan_feature' ? JSON.stringify(item.limits || {}, null, 2) : item.limits,
+          limits: ['plan_feature', 'override'].includes(type)
+            ? JSON.stringify(item.limits || {}, null, 2)
+            : item.limits,
           regional_prices: type === 'plan' ? JSON.stringify(item.regional_prices || [], null, 2) : item.regional_prices,
           expires_at: type === 'override' && item.expires_at
             ? new Date(item.expires_at).toISOString().slice(0, 16)
@@ -360,6 +451,7 @@ export default function AdminSubscriptions() {
     { id: 'overrides', label: 'Overrides', icon: Users },
     { id: 'payments', label: 'Payments', icon: CreditCard },
   ]
+  const detailPlan = businessDetail?.subscription?.plans || businessDetail?.effectivePlan
 
   return (
     <main className="dashboard-page admin-subscriptions-page">
@@ -455,7 +547,19 @@ export default function AdminSubscriptions() {
                       s.profiles?.full_name?.toLowerCase().includes(searchQuery.toLowerCase())
                     )
                     .map((sub) => (
-                      <tr key={sub.id}>
+                      <tr
+                        key={sub.id}
+                        className={sub.business_id ? 'admin-business-row' : ''}
+                        tabIndex={sub.business_id ? 0 : undefined}
+                        onClick={() => openBusinessDetails(sub)}
+                        onKeyDown={(event) => {
+                          if (sub.business_id && (event.key === 'Enter' || event.key === ' ')) {
+                            event.preventDefault()
+                            openBusinessDetails(sub)
+                          }
+                        }}
+                        aria-label={sub.business_id ? `View ${sub.businesses?.name || 'business'} details` : undefined}
+                      >
                         <td>{sub.businesses?.name || 'Unknown'}</td>
                         <td>{sub.profiles?.full_name || sub.profiles?.email || 'Unknown'}</td>
                         <td>{sub.plans?.name || sub.plan_id}</td>
@@ -467,7 +571,11 @@ export default function AdminSubscriptions() {
                           <button
                             type="button"
                             className="admin-action-button"
-                            onClick={() => openModal('subscription', sub)}
+                            onClick={(event) => {
+                              event.stopPropagation()
+                              openModal('subscription', sub)
+                            }}
+                            aria-label={`Edit subscription for ${sub.businesses?.name || 'business'}`}
                           >
                             <Edit size={14} />
                           </button>
@@ -674,7 +782,7 @@ export default function AdminSubscriptions() {
       </div>
 
       {showModal && (
-        <div className="modal-overlay" onClick={() => setShowModal(false)}>
+        <div className={`modal-overlay ${businessDetailId ? 'admin-edit-modal-overlay' : ''}`} onClick={() => setShowModal(false)}>
           <div className="modal-content" onClick={(e) => e.stopPropagation()}>
             <div className="modal-header">
               <h2>
@@ -962,6 +1070,13 @@ export default function AdminSubscriptions() {
                     />
                   </label>
                   <label className="management-field">
+                    <span>Feature limits (JSON object; empty means unlimited)</span>
+                    <textarea
+                      value={formData.limits || '{}'}
+                      onChange={(e) => setFormData({ ...formData, limits: e.target.value })}
+                    />
+                  </label>
+                  <label className="management-field">
                     <span>Expires At</span>
                     <input
                       type="datetime-local"
@@ -990,6 +1105,229 @@ export default function AdminSubscriptions() {
               </button>
             </div>
           </div>
+        </div>
+      )}
+
+      {businessDetailId && (
+        <div className="modal-overlay admin-business-detail-overlay" onClick={() => setBusinessDetailId(null)}>
+          <section
+            className="modal-content admin-business-detail-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="admin-business-detail-title"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <header className="modal-header">
+              <div>
+                <h2 id="admin-business-detail-title">
+                  {businessDetail?.business?.name || 'Business details'}
+                </h2>
+                <p>Subscription, entitlements, and usage</p>
+              </div>
+              <button type="button" onClick={() => setBusinessDetailId(null)} aria-label="Close business details">
+                <X size={20} />
+              </button>
+            </header>
+
+            <div className="modal-body admin-business-detail-body">
+              {detailLoading && <p className="admin-detail-message">Loading business information…</p>}
+              {detailError && (
+                <div className="dashboard-alert dashboard-alert-error" role="alert">
+                  <AlertCircle size={16} />
+                  <span>{detailError}</span>
+                </div>
+              )}
+
+              {businessDetail && (
+                <>
+                  <section className="admin-detail-summary">
+                    <div className="admin-detail-card">
+                      <div className="admin-detail-card-heading">
+                        <div>
+                          <h3>Business</h3>
+                          <p>{businessDetail.owner?.full_name || businessDetail.owner?.email || 'Owner details unavailable'}</p>
+                        </div>
+                        {!editingBusiness && (
+                          <button
+                            className="management-secondary-button"
+                            type="button"
+                            onClick={() => {
+                              setBusinessForm({
+                                name: businessDetail.business.name || '',
+                                business_type: businessDetail.business.business_type || '',
+                                business_size: businessDetail.business.business_size || '',
+                              })
+                              setEditingBusiness(true)
+                            }}
+                          >
+                            <Edit size={14} /> Edit business
+                          </button>
+                        )}
+                      </div>
+                      {editingBusiness ? (
+                        <div className="admin-business-edit-fields">
+                          <label className="management-field">
+                            <span>Business name</span>
+                            <input
+                              value={businessForm.name || ''}
+                              onChange={(event) => setBusinessForm({ ...businessForm, name: event.target.value })}
+                            />
+                          </label>
+                          <label className="management-field">
+                            <span>Business type</span>
+                            <input
+                              value={businessForm.business_type || ''}
+                              onChange={(event) => setBusinessForm({ ...businessForm, business_type: event.target.value })}
+                            />
+                          </label>
+                          <label className="management-field">
+                            <span>Business size</span>
+                            <input
+                              value={businessForm.business_size || ''}
+                              onChange={(event) => setBusinessForm({ ...businessForm, business_size: event.target.value })}
+                            />
+                          </label>
+                          <div className="admin-detail-actions">
+                            <button type="button" className="management-secondary-button" onClick={() => setEditingBusiness(false)}>
+                              Cancel
+                            </button>
+                            <button type="button" className="management-primary-button" onClick={saveBusinessDetails} disabled={saving}>
+                              {saving ? 'Saving…' : 'Save business'}
+                            </button>
+                          </div>
+                        </div>
+                      ) : (
+                        <dl className="admin-detail-facts">
+                          <div><dt>Owner email</dt><dd>{businessDetail.owner?.email || '—'}</dd></div>
+                          <div><dt>Business type</dt><dd>{businessDetail.business.business_type || '—'}</dd></div>
+                          <div><dt>Business size</dt><dd>{businessDetail.business.business_size || '—'}</dd></div>
+                          <div><dt>Business ID</dt><dd>{businessDetail.business.id}</dd></div>
+                          <div><dt>Created</dt><dd>{new Date(businessDetail.business.created_at).toLocaleDateString()}</dd></div>
+                        </dl>
+                      )}
+                    </div>
+
+                    <div className="admin-detail-card">
+                      <div className="admin-detail-card-heading">
+                        <div>
+                          <h3>Current plan</h3>
+                          <p>{detailPlan?.description || 'Plan entitlements currently applied to this business.'}</p>
+                        </div>
+                        <button
+                          className="management-secondary-button"
+                          type="button"
+                          onClick={() => openModal('subscription', businessDetail.subscription || {
+                            business_id: businessDetail.business.id,
+                            plan_id: 'free',
+                            status: 'active',
+                            current_end: null,
+                            admin_reason: '',
+                          })}
+                        >
+                          <Edit size={14} /> {businessDetail.subscription ? 'Edit subscription' : 'Grant plan'}
+                        </button>
+                      </div>
+                      <dl className="admin-detail-facts">
+                        <div><dt>Plan</dt><dd>{detailPlan?.name || 'Free'}</dd></div>
+                        <div>
+                          <dt>Status</dt>
+                          <dd>{businessDetail.subscription
+                            ? <span className={`status-badge status-${businessDetail.subscription.status}`}>{businessDetail.subscription.status}</span>
+                            : 'No paid subscription'}</dd>
+                        </div>
+                        <div><dt>Billing</dt><dd>{detailPlan?.billing_interval || '—'}</dd></div>
+                        <div><dt>Price</dt><dd>{detailPlan?.amount !== undefined
+                          ? new Intl.NumberFormat('en-IN', {
+                              style: 'currency',
+                              currency: detailPlan.currency || 'INR',
+                            }).format(Number(detailPlan.amount) / (detailPlan.currency === 'JPY' ? 1 : 100))
+                          : '—'}</dd></div>
+                        <div><dt>Expires</dt><dd>{businessDetail.subscription?.current_end ? new Date(businessDetail.subscription.current_end).toLocaleDateString() : 'No expiry'}</dd></div>
+                        <div><dt>Provider</dt><dd>{businessDetail.subscription?.payment_provider || '—'}</dd></div>
+                        <div><dt>Admin granted</dt><dd>{businessDetail.subscription?.is_admin_granted ? 'Yes' : 'No'}</dd></div>
+                      </dl>
+                    </div>
+                  </section>
+
+                  <section className="admin-detail-section">
+                    <div className="admin-detail-section-heading">
+                      <div>
+                        <h3>Features and limits</h3>
+                        <p>Effective access, quota usage, and per-business overrides.</p>
+                      </div>
+                    </div>
+                    <div className="admin-detail-feature-list">
+                      {businessDetail.features.map((feature) => {
+                        const limits = Object.entries(feature.limit || {})
+                        const quota = !feature.hasAccess
+                          ? '—'
+                          : limits.length
+                          ? limits.map(([key, value]) => `${value} ${key.replace(/^max_/, '').replaceAll('_', ' ')}`).join(', ')
+                          : 'Unlimited'
+                        return (
+                          <article className="admin-detail-feature" key={feature.id}>
+                            <div className="admin-detail-feature-name">
+                              <strong>{feature.name}</strong>
+                              <span>{feature.description || feature.feature_key}</span>
+                            </div>
+                            <span className={`admin-detail-access ${feature.hasAccess ? 'is-enabled' : 'is-disabled'}`}>
+                              {feature.hasAccess ? 'Enabled' : 'Disabled'}
+                            </span>
+                            <div className="admin-detail-quota">
+                              <strong>{quota}</strong>
+                              {feature.used !== null && (
+                                <span>{feature.used} used · {feature.remaining} left</span>
+                              )}
+                              <small>{feature.source === 'override' ? 'Business override' : feature.source === 'plan' ? 'From plan' : feature.source}</small>
+                            </div>
+                            <div className="admin-detail-feature-actions">
+                              <button type="button" className="admin-action-button" onClick={() => editBusinessFeature(feature)} aria-label={`Edit ${feature.name} access and limit`}>
+                                <Edit size={14} />
+                              </button>
+                              {feature.source === 'override' && (
+                                <button
+                                  type="button"
+                                  className="admin-action-button admin-action-button-danger"
+                                  onClick={() => resetBusinessFeature(feature)}
+                                  disabled={saving}
+                                  aria-label={`Reset ${feature.name} to plan settings`}
+                                >
+                                  <X size={14} />
+                                </button>
+                              )}
+                            </div>
+                          </article>
+                        )
+                      })}
+                    </div>
+                  </section>
+
+                  {businessDetail.subscriptions.length > 1 && (
+                    <section className="admin-detail-section">
+                      <div className="admin-detail-section-heading">
+                        <div>
+                          <h3>Subscription history</h3>
+                          <p>All subscription records for this business.</p>
+                        </div>
+                      </div>
+                      <div className="admin-detail-history">
+                        {businessDetail.subscriptions.map((subscription) => (
+                          <div key={subscription.id}>
+                            <span>{subscription.plans?.name || subscription.plan_id}</span>
+                            <span className={`status-badge status-${subscription.status}`}>{subscription.status}</span>
+                            <span>{new Date(subscription.created_at).toLocaleDateString()}</span>
+                            <button type="button" className="admin-action-button" onClick={() => openModal('subscription', subscription)} aria-label={`Edit ${subscription.plans?.name || subscription.plan_id} subscription`}>
+                              <Edit size={14} />
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    </section>
+                  )}
+                </>
+              )}
+            </div>
+          </section>
         </div>
       )}
     </main>
